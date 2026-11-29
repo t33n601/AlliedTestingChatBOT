@@ -1823,3 +1823,112 @@ body.no-anim .bench, body.no-anim .pipeline, body.no-anim .evidence, body.no-ani
   #q-insp { position: static; max-height: none; }
 }
 .q-fb-bar.empty { background: var(--track); }
+
+/* photos: attach button, preview above the text, thumbnail in the question, "read the photo" line */
+.pipeline li[hidden] { display: none; }
+.composer .attach { order: 1; }
+.attach {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: none; padding: 0;
+  border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--paper); cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.attach[hidden] { display: none; }
+.attach:hover { background: var(--wash); border-color: var(--line-strong); color: var(--strong); }
+.attach:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.attach svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.attach-preview {
+  order: -1; flex: 1 1 100%; display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding: 6px 6px 6px 6px; margin: 0 0 2px -8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel);
+}
+.attach-preview[hidden] { display: none; }
+.attach-preview img { width: 48px; height: 48px; flex: none; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+.ap-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ap-text b { font: 600 13px/1.2 var(--body); color: var(--strong); }
+.ap-text small { font: 12px/1.3 var(--body); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-x { margin-left: auto; display: grid; place-items: center; width: 28px; height: 28px; flex: none; border: none; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.ap-x:hover { background: var(--wash); color: var(--strong); }
+.ap-x svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.composer.drop { border-color: var(--red); border-style: dashed; box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow); }
+.msg.user .bubble.has-shot { display: flex; flex-direction: column; gap: 8px; }
+.msg.user .bubble .shot { display: block; max-width: min(260px, 100%); max-height: 220px; object-fit: contain; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); align-self: flex-end; }
+.seen { font: 13px/1.4 var(--body); color: var(--muted); }
+.seen[hidden] { display: none; }
+.seen summary { cursor: pointer; list-style: none; width: fit-content; }
+.seen summary::-webkit-details-marker { display: none; }
+.seen summary::before { content: "▸"; margin-right: 6px; color: var(--red-text); display: inline-block; transition: transform .2s; }
+.seen[open] summary::before { transform: rotate(90deg); }
+.seen summary:hover { color: var(--strong); }
+.seen p { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--soft); white-space: pre-wrap; max-height: 220px; overflow: auto; }
+
+/* Retry under a failed answer */
+.err-acts { margin-top: 10px; }
+.err-acts button { gap: 8px; cursor: pointer; }
+.err-acts svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- feedback fixes (Allied Testing review) ---- */
+/* the rounded-card rule above sets overflow: hidden, which also stopped the side panel from scrolling
+   when a chunk was expanded: keep the clipping for the corners, but let it scroll */
+.map-side { overflow-x: hidden; overflow-y: auto; }
+/* the chunk numbers were red on red while collapsed: only the expanded one showed its number */
+#map-detail .src .n { color: var(--on-accent); }
+.map-k { display: inline-flex; align-items: center; gap: 2px; font: 600 11px/1 var(--mono); color: var(--soft); }
+.map-k span { min-width: 44px; text-align: center; }
+.map-k button {
+  width: 24px; height: 24px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel-2);
+  color: var(--strong); font: 600 14px/1 var(--body); cursor: pointer;
+}
+.map-k button:hover:not(:disabled) { border-color: var(--red); }
+.map-k button:disabled { opacity: .4; cursor: default; }
+.map-none { margin: 4px 0 0; padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: var(--r); font-size: 13.5px; line-height: 1.55; color: var(--soft); }
+.map-none b { display: block; margin-bottom: 4px; font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--strong); }
+/* the open chat's questions on the map */
+#map .q-ghost { cursor: pointer; }
+#map .q-ghost rect { fill: var(--panel-2); stroke: var(--red-text); stroke-width: 1.5; vector-effect: non-scaling-stroke; opacity: .8; transition: opacity .15s; }
+#map .q-ghost text { font: 600 calc(10px * var(--k)) var(--mono); fill: var(--muted); }
+#map .q-ghost:hover rect { opacity: 1; fill: var(--accent-soft); }
+#map .q-ghost:hover text { fill: var(--strong); }
+.chat-qs { list-style: none; margin: 0 -8px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.chat-qs button {
+  width: 100%; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 2px 8px; align-items: baseline; padding: 8px;
+  border: none; border-radius: var(--r-sm); background: transparent; color: var(--soft); text-align: left; cursor: pointer; font: inherit;
+}
+.chat-qs button:hover { background: var(--wash); }
+.chat-qs button.on { background: var(--accent-wash, var(--accent-soft)); box-shadow: inset 3px 0 0 var(--red); color: var(--strong); }
+.chat-qs .qn { grid-row: span 2; font: 600 11px/20px var(--mono); color: var(--red-text); }
+.chat-qs .qt { font-size: 14px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-qs small { font: 11px var(--mono); color: var(--muted); }
+.map-note { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+/* copy → check: the copy icon shrinks away, the check pops in and its stroke is drawn, a ring ripples out */
+.meta .acts button.copy-b { position: relative; overflow: visible; }
+.copy-b svg { position: absolute; inset: 0; margin: auto; transition: opacity .18s ease, transform .32s cubic-bezier(.34, 1.56, .64, 1); }
+.copy-b .check-ic { opacity: 0; transform: scale(.5); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.meta .acts button.copy-b.copied { color: var(--red-text); background: var(--accent-soft); }
+.copy-b.copied .copy-ic { opacity: 0; transform: scale(.5) rotate(-15deg); }
+.copy-b.copied .check-ic { opacity: 1; transform: scale(1); }
+.copy-b.copied .check-ic path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: check-draw .38s .1s cubic-bezier(.65, 0, .35, 1) forwards; }
+.copy-b.copied::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  animation: copy-ring .6s ease-out forwards;
+}
+@keyframes check-draw { to { stroke-dashoffset: 0; } }
+@keyframes copy-ring {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--red) 45%, transparent); }
+  to { box-shadow: 0 0 0 9px color-mix(in srgb, var(--red) 0%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .copy-b svg { transition: opacity .1s; transform: none !important; }
+  .copy-b.copied .check-ic path { animation: none; stroke-dashoffset: 0; }
+  .copy-b.copied::after { animation: none; }
+}
+.set-limit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.set-limit-n input { width: 84px; }
+.set-limit-n input[hidden] { display: none; }
+@media (max-width: 640px) {
+  .set-limit { width: 100%; }
+  .set-limit .seg-mini { flex: 1 1 100%; }
+  .set-limit-n input { width: 100%; }
+}
+/* chat rows: the title must never be squeezed below one line (seen squashed to ~0 px in the chat list:
+   a flex item with overflow: hidden may shrink to nothing) */
+.runs > *, .run-main > * { flex-shrink: 0; }
+.run-main span { display: block; min-height: 1.3em; }

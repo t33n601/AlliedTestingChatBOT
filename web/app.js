@@ -52,12 +52,17 @@
   const ICONS = {
     up: '<svg viewBox="0 0 24 24"><path d="M7 11v9H3v-9zM7 11l4-8c1.7 0 3 1.3 3 3v3h6l-2 11H7"/></svg>',
     down: '<svg viewBox="0 0 24 24"><path d="M17 13V4h4v9zM17 13l-4 8c-1.7 0-3-1.3-3-3v-3H4L6 4h11"/></svg>',
-    copy: '<svg viewBox="0 0 24 24"><path d="M8 8h12v12H8zM4 16V4h12"/></svg>',
     redo: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>',
+    // the question (diamond) and the chunks it found, like on the knowledge map
+    map: '<svg viewBox="0 0 24 24"><path d="M9.5 9.8l3.7 3.7-3.7 3.7-3.7-3.7z" fill="currentColor"/><path d="M11.2 11.8l5-4.3M11.6 15.1l4.4 2.6M8 11.9L6 8.4"/>' +
+      '<circle cx="18" cy="6.2" r="1.8"/><circle cx="18" cy="18.8" r="1.8"/><circle cx="5" cy="6.5" r="1.8"/></svg>',
+    // the copy button holds both icons: .copied cross-fades them and draws the check stroke (style.css)
+    copyCheck: '<svg class="copy-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM4 16V4h12"/></svg>' +
+      '<svg class="check-ic" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   };
 
   /* personal preferences: profile, languages, what the chat shows */
-  const prefs = Object.assign({ lang: "en", answerLang: "auto", pipeline: true, next: true, enter: true }, store.get("kb.prefs", {}));
+  const prefs = Object.assign({ lang: "en", answerLang: "auto", pipeline: true, next: true, enter: true, limitUnit: "off", limitN: 3 }, store.get("kb.prefs", {}));
   const savePrefs = () => store.set("kb.prefs", prefs);
   const profile = Object.assign({ name: "", photo: "" }, store.get("kb.profile", {}));
   let stats = null;
@@ -166,18 +171,21 @@
   const Pipe = {
     reset() {
       $$("#pipeline li").forEach((li) => { li.className = ""; $("small", li).textContent = "—"; });
+      $('#pipeline li[data-step="see"]').hidden = true;      // shown only for questions with a photo
     },
     fromMsg(msg) {      // show the timings of a finished answer
       const tm = msg.timings || {};
       this.reset();
       if (tm.retrieve_ms == null) return;
-      this.set("retrieve", "done", fmtMs(tm.retrieve_ms));
+      if (tm.vision_ms != null) this.set("see", "done", fmtMs(tm.vision_ms));
+      this.set("retrieve", "done", fmtMs(tm.retrieve_ms - (tm.vision_ms || 0)));
       this.set("augment", "done", pl((msg.sources || []).length, "chunk"));
       if (msg.noAnswer) this.set("generate", "done", t("not in KB"));
-      else if (tm.total_ms != null) this.set("generate", "done", `${fmtMs(tm.total_ms)} · ${msg.tokens || 0} tok`);
+      else if (tm.total_ms != null) this.set("generate", "done", `${fmtMs(tm.total_ms - (tm.vision_ms || 0))} · ${msg.tokens || 0} tok`);
     },
     set(step, state, note) {
       const li = $(`#pipeline li[data-step="${step}"]`);
+      li.hidden = false;
       li.className = state;
       if (note != null) $("small", li).textContent = note;
     },
@@ -202,9 +210,11 @@
     });
   }
 
-  function userBubble(text) {
+  function userBubble(text, image) {
     const m = el("div", "msg user");
-    m.append(el("div", "bubble", esc(text)));
+    const b = el("div", "bubble", esc(text));
+    if (image) { b.classList.add("has-shot"); b.prepend(Object.assign(document.createElement("img"), { className: "shot", src: image, alt: t("Attached photo") })); }
+    m.append(b);
     return m;
   }
 
@@ -212,6 +222,7 @@
     const m = el("div", "msg bot");
     m.innerHTML = `<div class="rhomb sm" aria-hidden="true"><span class="shape"><img src="/static/assets/hammer.png" alt=""></span></div>
       <div class="body">
+        <details class="seen" hidden><summary></summary><p></p></details>
         <p class="rewrite" hidden></p>
         <div class="think" hidden><button type="button" class="think-head">${t("Reasoning")}</button><div class="think-body"></div></div>
         <div class="answer"><span class="waiting">${t("Searching the knowledge base…")}</span></div>
@@ -239,18 +250,29 @@
     if (tm.first_token_ms != null) parts.push(t("first word {t}", { t: fmtMs(tm.first_token_ms) }));
     if (msg.tokens) parts.push(`${msg.tokens} tok`);
     if (tm.tokens_per_sec) parts.push(`${tm.tokens_per_sec} tok/s`);
+    if (tm.cut_to_limit) parts.push(t("cut to the length limit"));
     if (msg.model) parts.push(`${esc(msg.model)}${msg.tone && msg.tone !== "formal" ? ` · ${esc(toneName(msg.tone))}` : ""}`);
     meta.innerHTML = parts.map((p) => `<span>${p}</span>`).join("") +
       `<span class="acts">
-        <button type="button" data-act="copy" title="${t("Copy answer")}" aria-label="${t("Copy answer")}">${ICONS.copy}</button>
+        <button type="button" data-act="copy" class="copy-b" title="${t("Copy answer")}" aria-label="${t("Copy answer")}">${ICONS.copyCheck}</button>
         ${msg.qid ? `<button type="button" data-act="up" title="${t("Good answer")}" aria-label="${t("Good answer")}" class="${msg.rating === 1 ? "on" : ""}">${ICONS.up}</button>
         <button type="button" data-act="down" title="${t("Bad answer")}" aria-label="${t("Bad answer")}" class="${msg.rating === -1 ? "on" : ""}">${ICONS.down}</button>` : ""}
+        ${msg.point ? `<button type="button" data-act="map" title="${t("Show this question on the knowledge map")}" aria-label="${t("Show on the map")}">${ICONS.map}</button>` : ""}
         <button type="button" data-act="redo" title="${t("Regenerate this answer")}" aria-label="${t("Regenerate")}" class="redo">${ICONS.redo}</button>
       </span>`;
     meta.hidden = false;
   }
 
   function renderBot(node, msg, live) {
+    const seen = $(".seen", node);
+    if (msg.seen) {
+      seen.hidden = false;
+      $("summary", seen).textContent = msg.seen.text
+        ? t("Read the photo · {model} · {t}", { model: msg.seen.model, t: fmtMs(msg.seen.ms) })
+        : t("Looking at the photo · {model}…", { model: msg.seen.model });
+      $("p", seen).textContent = msg.seen.text || "";
+      if (live && !msg.sources && !msg.seen.text) $(".answer", node).innerHTML = `<span class="waiting">${t("Looking at the photo…")}</span>`;
+    }
     const rw = $(".rewrite", node);
     if (msg.rewrite) { rw.hidden = false; rw.innerHTML = `${t("searched as →")} <b>${esc(msg.rewrite)}</b>`; }
     const think = $(".think", node);
@@ -283,10 +305,19 @@
     }
   }
 
+  /* a failed answer: the error and a Retry button (asks the same question again, photo included) */
+  function showError(node, msg) {
+    const ans = $(".answer", node);
+    ans.textContent = msg.content;
+    const acts = el("div", "noanswer-acts err-acts");
+    acts.innerHTML = `<button type="button" data-act="retry">${ICONS.redo}<span>${t("Retry")}</span></button>`;
+    ans.append(acts);
+  }
+
   function addBotFromHistory(msg, index) {
     const node = botShell();
     node.dataset.index = index;
-    if (msg.error) { node.classList.add("error"); $(".answer", node).textContent = msg.content; return node; }
+    if (msg.error) { node.classList.add("error"); showError(node, msg); return node; }
     renderBot(node, msg, false);
     fillSources(node, msg.sources, msg.content);
     fillMeta(node, msg);
@@ -301,7 +332,7 @@
     });
     $("#empty").hidden = history.length > 0;
     setEmpty(!history.length);
-    history.forEach((m, i) => messagesEl.append(m.role === "user" ? userBubble(m.content) : addBotFromHistory(m, i)));
+    history.forEach((m, i) => messagesEl.append(m.role === "user" ? userBubble(m.content, m.image) : addBotFromHistory(m, i)));
     if (history.length) scrollDown(true); else messagesEl.scrollTop = 0;   // an empty chat opens at its top
     const last = lastAnswerIndex();
     Evidence.show(last);
@@ -701,7 +732,8 @@
       this.msg = msg || null;
       $$(".msg.bot", messagesEl).forEach((n) => n.classList.toggle("on", Number(n.dataset.index) === i));
       const list = $("#ev-list"), map = $("#ev-minimap");
-      const sources = (msg && msg.sources) || [];
+      const reading = !!(msg && msg.reading);
+      const sources = (!reading && msg && msg.sources) || [];
       const cited = new Set([...((msg && msg.content) || "").matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])));
       const row = (s, n, unused) => {
         const pct = Math.round(s.score * 100);
@@ -716,8 +748,11 @@
       $("#ev-title").textContent = !sources.length ? t("Sources") : cited.size ? t("Sources · {n} cited", { n: used.length }) : t("Sources · {n}", { n: sources.length });
       $("#ev-map").hidden = !sources.length;
       $("#ev-empty").hidden = !!sources.length;
-      $("#ev-empty").textContent = msg && msg.noAnswer
+      $("#ev-empty").textContent = reading
+        ? t("Reading {n}… the sources appear here with the answer.", { n: pl(msg.sources.length, "chunk") })
+        : msg && msg.noAnswer
         ? t("No sources were close enough to this question, so nothing was used for the answer.")
+        : msg && msg.declined ? t("The assistant found nothing about this in the knowledge base, so no sources were used.")
         : t("Sources appear here with each answer: the passages the assistant read, how closely each one matches your question, and where they sit on the knowledge map.");
       list.innerHTML = used.map((x) => row(x.s, x.n, false)).join("") +
         (rest.length ? `<li class="ev-sep" aria-hidden="true">${t("Also retrieved · not used")}</li>` + rest.map((x) => row(x.s, x.n, true)).join("") : "");
@@ -764,7 +799,7 @@
     const i = Evidence.index, msg = Evidence.msg;
     if (!msg) return;
     const q = history[i - 1];
-    lastHit = { query: msg.rewrite || (q && q.content) || "question", point: msg.point, sources: msg.sources };
+    lastHit = { query: msg.rewrite || (q && q.content) || "question", point: msg.point, sources: msg.sources, msg };
     location.hash = "map";
   });
 
@@ -828,15 +863,21 @@
     }
   }
 
-  async function ask(text) {
+  /* photo: {full, thumb} from the composer, or {thumb, vision} when an answer is regenerated */
+  const fullPhotos = new WeakMap();      // question -> full-size photo, kept in memory (history stores only the thumbnail)
+  const withPhotoNote = (m) => (m.vision ? `[Attached image. What it shows: ${m.vision}]\n\n${m.content}` : m.content);
+  async function ask(text, photo = null) {
     text = text.trim();
+    if (photo && !text) text = t("What is in this photo?");
     if (!text || busy) return;
     $("#empty").hidden = true;
     setEmpty(false);
     $$(".next", messagesEl).forEach((n) => n.remove());
-    history.push({ role: "user", content: text });
+    const turn = { role: "user", content: text };
+    if (photo) { turn.image = photo.thumb; if (photo.vision) turn.vision = photo.vision; if (photo.full) fullPhotos.set(turn, photo.full); }
+    history.push(turn);
     const chatId = currentId, chatHist = history;     // the chat this question belongs to
-    messagesEl.append(userBubble(text));
+    messagesEl.append(userBubble(text, turn.image));
     const msg = { role: "assistant", content: "", think: "", sources: null, timings: {} };
     const node = botShell();
     messagesEl.append(node);
@@ -846,16 +887,21 @@
     renderRuns();
     setStatus(t("running…"));
     Pipe.reset();
-    Pipe.set("retrieve", "active", t("embedding…"));
+    const sendImage = photo && photo.full && !photo.vision;
+    if (sendImage) Pipe.set("see", "active", t("reading…"));
+    else Pipe.set("retrieve", "active", t("embedding…"));
     const payload = {
       // skip failed turns and "not in the knowledge base" turns (and the questions that led to them)
       messages: history.filter((m, i) => !m.error && !m.noAnswer && !(history[i + 1] && (history[i + 1].noAnswer || history[i + 1].error)))
-        .map((m) => ({ role: m.role, content: m.content })),
+        .map((m) => ({ role: m.role, content: withPhotoNote(m) })),
+      image: sendImage ? photo.full.split(",")[1] : undefined,
       think: $("#think-toggle").checked,
       tone: settings.tone,
       top_k: settings.top_k,
       model: settings.model || undefined,
       answer_lang: prefs.answerLang,
+      limit_unit: prefs.limitUnit,
+      limit_n: prefs.limitUnit === "off" ? 0 : prefs.limitN,
       session_id: currentId,
     };
 
@@ -868,20 +914,35 @@
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload), signal: busy.signal,
       });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+      if (!r.ok) {
+        const detail = (await r.json().catch(() => ({}))).detail;
+        // no JSON = the answer came from Cloudflare or the tunnel, not from KB Helper
+        throw new Error(typeof detail === "string" ? detail : detail ? JSON.stringify(detail)
+          : r.status >= 500 ? t("the server is not reachable right now (HTTP {s}), try again in a minute", { s: r.status })
+          : `HTTP ${r.status} ${r.statusText}`.trim());
+      }
       for await (const { event, data } of sseEvents(r)) {
-        if (event === "rewrite") {
+        if (event === "vision") {
+          msg.seen = { model: data.model, text: data.text || "", ms: data.ms };
+          if (data.text) {
+            turn.vision = data.text;               // follow-up questions remember what the photo showed
+            Pipe.set("see", "done", fmtMs(data.ms));
+            Pipe.set("retrieve", "active", t("embedding…"));
+          }
+          schedule();
+        } else if (event === "rewrite") {
           msg.rewrite = data.query;
           schedule();
         } else if (event === "sources") {
           msg.sources = data.sources;
           msg.point = data.point;
           msg.timings.retrieve_ms = data.retrieve_ms;
-          Pipe.set("retrieve", "done", fmtMs(data.retrieve_ms));
+          Pipe.set("retrieve", "done", fmtMs(data.retrieve_ms - ((msg.seen && msg.seen.ms) || 0)));
           Pipe.set("augment", "done", pl(data.sources.length, "chunk"));
           Pipe.set("generate", "active", t("streaming…"));
-          fillSources(node, msg.sources);
-          lastHit = { query: msg.rewrite || text, point: data.point, sources: data.sources };
+          // the cards appear once the answer is ready: if it turns out to be "nothing in the knowledge base",
+          // showing where the assistant looked would only mislead (feedback from Allied Testing)
+          msg.reading = data.sources.length > 0;
           history.push(msg);                 // provisional, so the evidence panel can show it now
           node.dataset.index = history.length - 1;
           Evidence.show(history.length - 1);
@@ -897,6 +958,16 @@
           Pipe.set("augment", "done", pl(0, "chunk"));
           Pipe.set("generate", "done", t("not in KB"));
           schedule();
+        } else if (event === "declined") {
+          // the assistant said the knowledge base has nothing on it: no sources and no map points
+          msg.sources = [];
+          msg.declined = true;
+          Pipe.set("augment", "done", pl(0, "chunk"));
+          fillSources(node, []);
+          history.push(msg);
+          Evidence.show(history.length - 1);
+          history.pop();
+          schedule();
         } else if (event === "token") {
           msg.content += data.t;
           schedule();
@@ -909,7 +980,7 @@
           msg.model = data.model;
           msg.tokens = data.tokens;
           msg.tone = settings.tone;
-          if (!msg.noAnswer) Pipe.set("generate", "done", `${fmtMs(data.timings.total_ms)} · ${data.tokens} tok`);
+          if (!msg.noAnswer) Pipe.set("generate", "done", `${fmtMs(data.timings.total_ms - (data.timings.vision_ms || 0))} · ${data.tokens} tok`);
         } else if (event === "error") {
           throw new Error(data.detail);
         }
@@ -928,8 +999,10 @@
       }
     } finally {
       if (raf) cancelAnimationFrame(raf);
+      delete msg.reading;
+      if (!msg.error && msg.point) lastHit = { query: msg.rewrite || text, point: msg.point, sources: msg.sources || [], msg };
       if (msg.error) {
-        $(".answer", node).textContent = msg.content;
+        showError(node, msg);
       } else {
         renderBot(node, msg, false);
         fillSources(node, msg.sources, msg.content);
@@ -978,10 +1051,81 @@
   $("#composer").addEventListener("submit", (e) => {
     e.preventDefault();
     if (busy) { busy.abort(); return; }
-    const text = input.value;
+    const text = input.value, photo = Photo.take();
+    if (!text.trim() && !photo) return;
     input.value = "";
     autosize();
-    ask(text);
+    ask(text, photo);
+  });
+
+  /* photos: attach button, paste (Cmd+V of a screenshot) or drag and drop onto the chat */
+  const Photo = {
+    full: null, thumb: null,
+    async load(file) {
+      if (!file) return;
+      if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) { toast(t("Only photos and screenshots (PNG, JPEG, WEBP, GIF) can be attached")); return; }
+      if (!Models.vision) { toast(t("Photos need a vision model on the server")); return; }
+      try {
+        const img = await new Promise((res, rej) => {
+          const url = URL.createObjectURL(file), im = new Image();
+          im.onload = () => { URL.revokeObjectURL(url); res(im); };
+          im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("decode")); };
+          im.src = url;
+        });
+        this.full = this.scale(img, 1280, 0.86);   // enough to read text on a screenshot, small to send
+        this.thumb = this.scale(img, 360, 0.72);   // kept in the chat history
+      } catch { toast(t("Could not read this image")); return; }
+      $("#attach-img").src = this.thumb;
+      $("#attach-note").textContent = t("{model} will read it, then the knowledge base is searched", { model: Models.vision });
+      $("#attach-preview").hidden = false;
+      input.focus();
+    },
+    scale(img, max, quality) {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.naturalWidth * k));
+      c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff";                        // transparent PNGs: white, not black, behind them
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL("image/jpeg", quality);
+    },
+    take() {
+      if (!this.full) return null;
+      const p = { full: this.full, thumb: this.thumb };
+      this.clear();
+      return p;
+    },
+    clear() {
+      this.full = this.thumb = null;
+      $("#attach-preview").hidden = true;
+      $("#attach-img").removeAttribute("src");
+      $("#attach-file").value = "";
+    },
+  };
+  $("#attach").addEventListener("click", () => $("#attach-file").click());
+  $("#attach-file").addEventListener("change", (e) => Photo.load(e.target.files[0]));
+  $("#attach-clear").addEventListener("click", () => { Photo.clear(); input.focus(); });
+  input.addEventListener("paste", (e) => {
+    const item = [...(e.clipboardData ? e.clipboardData.items : [])].find((i) => i.kind === "file" && i.type.startsWith("image/"));
+    if (!item || !Models.vision) return;
+    e.preventDefault();
+    Photo.load(item.getAsFile());
+  });
+  const dropZone = $("#view-assistant");
+  const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  dropZone.addEventListener("dragover", (e) => {
+    if (!hasFiles(e) || !Models.vision) return;
+    e.preventDefault();
+    $("#composer").classList.add("drop");
+  });
+  dropZone.addEventListener("dragleave", (e) => { if (!dropZone.contains(e.relatedTarget)) $("#composer").classList.remove("drop"); });
+  dropZone.addEventListener("drop", (e) => {
+    $("#composer").classList.remove("drop");
+    if (!hasFiles(e) || !Models.vision) return;
+    e.preventDefault();
+    Photo.load(e.dataTransfer.files[0]);
   });
   $("#m-new").addEventListener("click", () => { location.hash = "assistant"; $("#new-chat").click(); });
   $("#new-chat").addEventListener("click", () => {
@@ -1024,7 +1168,7 @@
   $("#topk-inc").addEventListener("click", () => stepTopk(1));
   $("#topk").addEventListener("input", (e) => { settings.top_k = Number(e.target.value); saveSettings(); paintSettings(); });
   /* model picker: a chip inside the composer with a pop-up menu, like ChatGPT / Gemini */
-  const Models = { list: [], def: "" };
+  const Models = { list: [], def: "", vision: null };
   function modelHint(m) {
     const size = parseFloat((m.match(/(\d+(?:\.\d+)?)b\b/i) || [])[1]);
     if (!size) return t("Local model");
@@ -1038,7 +1182,7 @@
     const menu = $("#model-menu");
     menu.innerHTML = `<p class="mm-head">${t("Model")}</p>` + Models.list.map((m) => `
       <button type="button" role="option" class="mm-item${m === currentModel() ? " on" : ""}" aria-selected="${m === currentModel()}" data-m="${esc(m)}">
-        <span class="mm-text"><b>${esc(m)}${m === Models.def ? '<i class="mm-tag">${t("default")}</i>' : ""}</b><small>${modelHint(m)}</small></span>
+        <span class="mm-text"><b>${esc(m)}${m === Models.def ? `<i class="mm-tag">${t("default")}</i>` : ""}</b><small>${modelHint(m)}</small></span>
         <svg class="mm-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
       </button>`).join("") +
       (Models.list.length < 2 ? `<p class="mm-foot">${t("Pull more models into Ollama on the server and they appear here.")}</p>` : "");
@@ -1070,7 +1214,11 @@
   async function loadModels() {
     try {
       const r = await api("/kb/models");
-      Models.list = r.models; Models.def = r.default;
+      // strongest first: 8b (most capable) → 4b (balanced) → 1.7b (fastest)
+      const size = (m) => parseFloat((m.match(/(\d+(?:\.\d+)?)b\b/i) || [])[1]) || 0;
+      Models.list = [...r.models].sort((a, b) => size(b) - size(a) || a.localeCompare(b));
+      Models.def = r.default; Models.vision = r.vision || null;
+      $("#attach").hidden = !Models.vision;
       if (settings.model && !r.models.includes(settings.model)) { settings.model = ""; saveSettings(); }
       paintModels();
     } catch (e) { toast(t("Models: {e}", { e: e.message })); }
@@ -1109,15 +1257,32 @@
       Evidence.show(index);
       Pipe.fromMsg(msg);
       Sheet.open();
-    } else if (act.dataset.act === "redo") {
+    } else if (act.dataset.act === "redo" || act.dataset.act === "retry") {
       if (busy || index !== history.length - 1) return;
       const q = history[index - 1];
       history.splice(index - 1, 2);
       save();
       renderHistory();
-      if (q) ask(q.content);
+      // the photo's description is reused if it was read; otherwise the photo is sent again
+      // (full size while the page is open, the thumbnail after a reload)
+      const photo = q && q.image ? (q.vision ? { thumb: q.image, vision: q.vision } : { thumb: q.image, full: fullPhotos.get(q) || q.image }) : null;
+      if (q) ask(q.content, photo);
+    } else if (act.dataset.act === "map") {
+      const q = history[index - 1];
+      lastHit = { query: msg.rewrite || (q && q.content) || "question", point: msg.point,
+        sources: msg.noAnswer || msg.declined ? [] : msg.sources || [], msg };
+      location.hash = "map";
     } else if (act.dataset.act === "copy") {
-      try { await navigator.clipboard.writeText(msg.noAnswer ? NOANSWER(msg.noAnswer).title + "." : msg.content); toast(t("Answer copied")); } catch { toast(t("Copy is not available here")); }
+      try {
+        await navigator.clipboard.writeText(msg.noAnswer ? NOANSWER(msg.noAnswer).title + "." : msg.content);
+        // the icon turns into a check mark for a moment, like ChatGPT and Claude do
+        clearTimeout(act._copied);
+        act.classList.remove("copied");
+        void act.offsetWidth;                 // restart the animation on a repeated click
+        act.classList.add("copied");
+        act.title = t("Copied");
+        act._copied = setTimeout(() => { act.classList.remove("copied"); act.title = t("Copy answer"); }, 1800);
+      } catch { toast(t("Copy is not available here")); }
     } else if (act.dataset.act === "up" || act.dataset.act === "down") {
       const rating = act.dataset.act === "up" ? 1 : -1;
       try {
@@ -1287,7 +1452,7 @@
     /* ---- drawing ---- */
     function draw() {
       svg.innerHTML = "";
-      ["cross", "labels", "rays", "dots", "hits", "query"].forEach((id) => node("g", { id: `m-${id}` }, svg));
+      ["cross", "labels", "rays", "dots", "hits", "ghosts", "query"].forEach((id) => node("g", { id: `m-${id}` }, svg));
       const dots = $("#m-dots", svg);
       points.forEach((p) => {
         const c = node("circle", { class: "dot", cx: sx(p.x), cy: sy(p.y) }, dots);
@@ -1347,8 +1512,19 @@
     // question marker, crosshair, rays and numbered hits; sizes follow the zoom
     function overlay(animate) {
       const cross = $("#m-cross", svg), rays = $("#m-rays", svg), hits = $("#m-hits", svg), q = $("#m-query", svg);
+      const ghosts = $("#m-ghosts", svg);
       if (!q) return;
-      [cross, rays, hits, q].forEach((g) => { g.innerHTML = ""; });
+      [cross, rays, hits, ghosts, q].forEach((g) => { g.innerHTML = ""; });
+      // the chat's other questions: small faded diamonds, a click shows that question
+      chatHits().forEach((c, n) => {
+        if (shownHit && c.msg === shownHit.msg) return;
+        const s = k(), gx = sx(c.point.x), gy = sy(c.point.y), r = 6 * s;
+        const g = node("g", { class: "q-ghost" }, ghosts);
+        g.dataset.n = n;
+        node("rect", { x: gx - r, y: gy - r, width: 2 * r, height: 2 * r, transform: `rotate(45 ${gx} ${gy})` }, g);
+        const tx = node("text", { x: gx + 10 * s, y: gy + 4 * s }, g);
+        tx.textContent = `Q${n + 1}`;
+      });
       $$(".dot.hit", svg).forEach((d) => d.classList.remove("hit"));
       const h = shownHit;
       if (!h || !h.point) return;
@@ -1386,10 +1562,47 @@
     }
 
     function hit(h, animate = true) {
+      if (h.msg && h.msg.noAnswer && h.best == null) { h.best = h.msg.noAnswer.best; h.min = h.msg.noAnswer.min; }
       shownHit = h;
       overlay(animate);
       showDetail(h);
+      chatList();
     }
+
+    /* every answered question of the open chat, so the map is not limited to the last one */
+    function chatHits() {
+      const out = [];
+      history.forEach((m, i) => {
+        if (m.role !== "assistant" || m.error || !m.point) return;
+        const q = history[i - 1];
+        out.push({ query: m.rewrite || (q && q.content) || "question", asked: (q && q.content) || "", point: m.point,
+          sources: m.noAnswer || m.declined ? [] : m.sources || [], msg: m,
+          best: m.noAnswer ? m.noAnswer.best : undefined, min: m.noAnswer ? m.noAnswer.min : undefined });
+      });
+      return out;
+    }
+    function chatList() {
+      const box = $("#map-chat");
+      const list = chatHits();
+      box.hidden = !list.length;
+      if (!list.length) return;
+      box.innerHTML = `<div class="side-title"><h4>${t("Questions in this chat")}</h4><small>${t("click to show")}</small></div>
+        <ol class="chat-qs">${list.map((c, n) => {
+          const cited = new Set([...(c.msg.content || "").matchAll(/\[(\d{1,2})\]/g)].map((m) => m[1])).size;
+          const status = c.msg.noAnswer ? t("not in KB") : c.msg.declined ? t("nothing found")
+            : cited ? t("{a} of {b} cited", { a: cited, b: pl(c.sources.length, "source") }) : pl(c.sources.length, "source");
+          const on = shownHit && shownHit.msg === c.msg;
+          return `<li><button type="button" data-n="${n}" class="${on ? "on" : ""}" aria-pressed="${on}"><span class="qn">Q${n + 1}</span>
+            <span class="qt">${esc(c.asked || c.query)}</span><small>${status}</small></button></li>`;
+        }).join("")}</ol>`;
+    }
+    function showChatHit(n) {
+      const c = chatHits()[Number(n)];
+      if (!c) return;
+      highlightDoc(null);
+      hit(c);
+    }
+    $("#map-chat").addEventListener("click", (e) => { const b = e.target.closest("button[data-n]"); if (b) showChatHit(b.dataset.n); });
 
     function srcRows(sources) {
       return `<ol class="src-list ev-list">${(sources || []).map((s, i) => {
@@ -1405,7 +1618,17 @@
       const box = $("#map-detail");
       if (!h) { box.hidden = true; return; }
       box.hidden = false;
-      box.innerHTML = `<h4>${t("Nearest chunks")}</h4><h5>“${esc(h.query)}”</h5>${srcRows(h.sources)}`;
+      const found = h.sources && h.sources.length;
+      const empty = found ? "" : `<p class="map-none"><b>${t("0 findings")}</b>${h.best != null
+        ? t("Nothing is close enough: the best match is {best}% similar, the assistant needs {min}%. The chat would answer that this isn't in the knowledge base.", { best: Math.round(h.best * 100), min: Math.round(h.min * 100) })
+        : t("Nothing in the knowledge base matches this question.")}</p>`;
+      const note = found ? `<p class="map-note">${t("Ranked by similarity in all 768 dimensions. The map squeezes them into 2, so a dot that looks closer on the map can still be less similar.")}</p>` : "";
+      // Locate reads as many chunks as the chat: the same "sources" setting, changeable here too
+      const k = h.located ? `<span class="map-k" role="group" aria-label="${t("Number of sources")}">
+          <button type="button" data-k="-1" aria-label="${t("Fewer")}"${settings.top_k <= 1 ? " disabled" : ""}>−</button>
+          <span title="${t("The same setting as the chat's number of sources")}">${t("top {n}", { n: settings.top_k })}</span>
+          <button type="button" data-k="1" aria-label="${t("More")}"${settings.top_k >= 10 ? " disabled" : ""}>+</button></span>` : "";
+      box.innerHTML = `<div class="side-title"><h4>${t("Nearest chunks")}</h4>${k}</div><h5>“${esc(h.query)}”</h5>${found ? srcRows(h.sources) : empty}${note}`;
     }
 
     async function showChunk(id) {
@@ -1446,6 +1669,8 @@
     }
     svg.addEventListener("click", (e) => {
       if (drag && drag.moved) return;
+      const ghost = e.target.closest(".q-ghost");
+      if (ghost) { showChatHit(ghost.dataset.n); return; }
       const d = nearestDot(e);
       if (!d) { tip.hidden = true; return; }
       showChunk(Number(d.dataset.id));
@@ -1464,6 +1689,14 @@
     });
     $("#map-detail").addEventListener("click", (e) => {
       if (e.target.closest("#map-back")) { showDetail(shownHit); $$(".dot.sel", svg).forEach((d) => d.classList.remove("sel")); return; }
+      const kb = e.target.closest(".map-k button");
+      if (kb) {
+        settings.top_k = Math.min(10, Math.max(1, settings.top_k + Number(kb.dataset.k)));
+        saveSettings(); paintSettings();
+        $("#map-query").value = shownHit.query;
+        $("#map-search").requestSubmit();
+        return;
+      }
       const b = e.target.closest(".src > button");
       if (b) { const open = b.parentElement.classList.toggle("open"); b.setAttribute("aria-expanded", String(open)); }
     });
@@ -1473,9 +1706,10 @@
       if (!q) return;
       try {
         await load();
-        const r = await api(`/kb/retrieve?query=${encodeURIComponent(q)}&limit=5`);
+        // as many chunks as the chat reads (the "sources" setting), with the chat's similarity threshold
+        const r = await api(`/kb/retrieve?query=${encodeURIComponent(q)}&limit=${settings.top_k}`);
         highlightDoc(null);
-        hit({ query: q, point: r.point, sources: r.sources });
+        hit({ query: q, point: r.point, sources: r.sources, best: r.best_score, min: r.min_score, located: true });
         $("#map-hint").textContent = t("located in {t} · embedding + cosine search · drag to pan · scroll to zoom", { t: fmtMs(r.ms) });
       } catch (err) { toast(err.message); }
     });
@@ -1493,7 +1727,7 @@
             highlightDoc(src);
             return;
           }
-          if (lastHit && lastHit !== shownHit) { highlightDoc(null); hit(lastHit); }
+          if (lastHit && lastHit !== shownHit) { highlightDoc(null); hit(lastHit); } else { chatList(); overlay(false); }
         } catch (e) { toast(t("Map: {e}", { e: e.message })); }
       },
       isolate(src) { pendingIsolate = src; },
@@ -2027,6 +2261,13 @@
     function applyPrefs() {
       document.body.classList.toggle("no-pipeline", !prefs.pipeline);
     }
+    const LIMIT_DEFAULT = { sentences: 3, words: 60, chars: 400 };
+    function paintLimit() {
+      paintLang($("#set-limit-unit"), prefs.limitUnit);
+      const n = $("#set-limit-n");
+      n.hidden = prefs.limitUnit === "off";
+      n.value = prefs.limitN;
+    }
     function fill() {
       $("#set-name").value = profile.name;
       paintLang($("#set-lang"), prefs.lang);
@@ -2036,6 +2277,7 @@
       $("#set-think").checked = $("#think-toggle").checked;
       $("#set-next").checked = prefs.next;
       $("#set-enter").checked = prefs.enter;
+      paintLimit();
       $("#set-token").value = store.get("kb.admin", "");
     }
     const Settings = {
@@ -2068,6 +2310,18 @@
     $("#set-think").addEventListener("change", (e) => { $("#think-toggle").checked = e.target.checked; store.set("kb.think", e.target.checked); });
     $("#set-next").addEventListener("change", (e) => { prefs.next = e.target.checked; savePrefs(); renderNext(); });
     $("#set-enter").addEventListener("change", (e) => { prefs.enter = e.target.checked; savePrefs(); });
+    $("#set-limit-unit").addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b || b.dataset.v === prefs.limitUnit) return;
+      prefs.limitUnit = b.dataset.v;
+      if (LIMIT_DEFAULT[b.dataset.v]) prefs.limitN = LIMIT_DEFAULT[b.dataset.v];
+      savePrefs(); paintLimit();
+    });
+    $("#set-limit-n").addEventListener("change", (e) => {
+      const v = Math.round(Number(e.target.value));
+      prefs.limitN = v >= 1 ? Math.min(v, 5000) : LIMIT_DEFAULT[prefs.limitUnit] || 3;
+      savePrefs(); paintLimit();
+    });
     $("#set-token").addEventListener("change", (e) => {
       const v = e.target.value.trim();
       store.set("kb.admin", v);

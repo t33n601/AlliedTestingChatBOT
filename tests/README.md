@@ -31,6 +31,25 @@ pytest -k qa-neg-07         # one dataset case
 pytest -m e2e               # Selenium E2E (needs ./selenoid/start-selenoid.sh)
 ```
 
+Every run prints a live report under each test name (pytest.ini: `-v` + `log_cli`):
+
+```
+tests/qa_auto/test_chat_positive.py::test_positive_scenario[qa-pos-01-founded]
+  CASE    qa-pos-01-founded · positive · company_facts · expect: kb_answer
+  HTTP    POST /kb/chat/stream → 200  (stream opened, full time in EVENTS)
+  ASK     When was Allied Testing founded?
+  EVENTS  sources → done  (0.5 s)
+  SOURCE  [2] aboutus / What We Do  (80%)
+  ANSWER  Allied Testing was founded in 2000 [1].
+  CHECK   ✓ retrieval: aboutus is source #2 of 4
+  CHECK   ✓ keywords: all of ['2000'] present
+PASSED
+```
+
+`WHAT` is what the test checks, `HTTP` every request (body included, the admin token masked as `***`),
+`ASK` / `PHOTO` / `SEARCH` / `SOURCE` / `ANSWER` what the bot was asked and returned, `CHECK` each expectation.
+A short run without the report: `pytest -q --log-cli-level=WARNING`.
+
 `KB_BASE_URL` selects the server (default `http://localhost:8091`).
 The admin token is read from `KB_ADMIN_TOKEN` or `.env.local`.
 

@@ -98,6 +98,7 @@
             <span class="run-status" id="run-status">ready</span>
           </div>
           <ol class="pipeline" id="pipeline" aria-label="Pipeline for this answer">
+            <li data-step="see" hidden><span class="chk" aria-hidden="true"></span><span class="step"><b>See</b><small>—</small></span></li>
             <li data-step="retrieve"><span class="chk" aria-hidden="true"></span><span class="step"><b>Retrieve</b><small>—</small></span></li>
             <li data-step="augment"><span class="chk" aria-hidden="true"></span><span class="step"><b>Augment</b><small>—</small></span></li>
             <li data-step="generate"><span class="chk" aria-hidden="true"></span><span class="step"><b>Generate</b><small>—</small></span></li>
@@ -112,8 +113,17 @@
             </div>
           </div>
           <form class="composer" id="composer">
+            <div class="attach-preview" id="attach-preview" hidden>
+              <img id="attach-img" alt="">
+              <span class="ap-text"><b>Photo attached</b><small id="attach-note">The vision model will read it</small></span>
+              <button type="button" class="ap-x" id="attach-clear" title="Remove photo" aria-label="Remove photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </div>
             <label for="input" class="sr-only">Your question</label>
             <textarea id="input" rows="1" maxlength="8000" placeholder="Ask about services, products, expertise…" autocomplete="off"></textarea>
+            <button type="button" class="attach" id="attach" title="Attach a photo or screenshot" aria-label="Attach a photo or screenshot" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg>
+            </button>
+            <input type="file" id="attach-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
             <div class="model-pick">
               <button type="button" class="model-chip" id="model-btn" aria-haspopup="listbox" aria-expanded="false" title="Choose model">
                 <svg class="mc-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 9-8 9-8-9z"/></svg><span id="model-name">model</span><svg class="mc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
@@ -203,6 +213,7 @@
         </div>
         <aside class="map-side">
           <div class="side-panel" id="map-detail" hidden></div>
+          <div class="side-panel" id="map-chat" hidden></div>
           <div class="side-panel" id="map-legend">
             <div class="side-title"><h4>Documents</h4><small>click to isolate</small></div>
             <ul class="legend" id="legend"></ul>
@@ -453,6 +464,19 @@
           <span class="set-text"><b>Send with Enter</b><small>When off, Enter adds a new line and Ctrl / ⌘ + Enter sends</small></span>
           <input type="checkbox" id="set-enter"><i></i>
         </label>
+      </section>
+
+      <section class="set-sec">
+        <h3>Experimental</h3>
+        <div class="set-row">
+          <span class="set-text"><b>Answer length limit</b><small>The assistant is told to fit the limit, and a longer answer is cut at the end of a sentence</small></span>
+          <div class="set-limit">
+            <div class="seg-mini" id="set-limit-unit" role="radiogroup" aria-label="Limit the answer by">
+              <button type="button" role="radio" data-v="off">Off</button><button type="button" role="radio" data-v="sentences">Sentences</button><button type="button" role="radio" data-v="words">Words</button><button type="button" role="radio" data-v="chars">Characters</button>
+            </div>
+            <label class="set-field set-limit-n"><span class="sr-only">Maximum</span><input type="number" id="set-limit-n" min="1" max="5000" inputmode="numeric"></label>
+          </div>
+        </div>
       </section>
 
       <section class="set-sec">

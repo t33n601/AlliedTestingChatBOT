@@ -32,6 +32,7 @@ and shows its whole pipeline (retrieve → augment → generate) as a live test 
 | 🧪 **Pipeline as a test run** | Every question is a numbered *run* with Retrieve / Augment / Generate steps, timings, tokens, tok/s and a pass status. |
 | 🧠 **Visible reasoning** | qwen3's thinking streams live and folds away once the answer starts. |
 | 🌍 **Ask in English or Russian** | The question and chat history are rewritten into an English search query, so follow-ups like *"how much does it cost?"* work. The answer comes back in the user's language. |
+| 📷 **Ask about a photo** | Attach, paste (Cmd+V) or drop a screenshot or photo. qwen3-vl reads its text and describes it, then the normal pipeline searches the knowledge base and answers with citations. A *See* step appears in the pipeline. |
 | 🗺️ **Knowledge map** | All 149 chunks projected from 768 dimensions to 2D (t-SNE written in NumPy). Your question lands on the map with rays to the chunks it retrieved. |
 | 📂 **Live knowledge base** | Drop a PDF, DOCX, Markdown or TXT file: it is parsed, chunked, embedded and searchable seconds later. Inspect, re-embed or remove any document. |
 | ✅ **Quality page** | One click sends all 42 cases of the QA dataset through the real pipeline and shows pass rate, retrieval hit rate, citations, answer language, safety, leaks blocked and answer time. Every case opens with each check, the answer and its sources. Run history and 👍/👎 from real users sit next to it. |
@@ -149,8 +150,10 @@ Then open the app at `localhost:8091` and the interactive API docs (Swagger) at 
 | `KB_DB_DSN` | local `knowledge_db` on port 5435 | Postgres connection string |
 | `OLLAMA_HOST` | `http://localhost:11434` | Ollama server |
 | `KB_CHAT_MODEL` | `qwen3:1.7b` | default chat model |
+| `KB_LANG_MODEL` | `qwen3-vl:4b-instruct` | model for Russian and Romanian answers when the user has not picked one (used only if installed; empty turns it off) |
 | `KB_EMBED_MODEL` | `nomic-embed-text` | embedding model |
 | `KB_MIN_SCORE` | `0.62` | below this best-match score the assistant answers "not in the knowledge base" |
+| `KB_FOCUS_SOURCE` | `aisolutions` | document that general questions ("what services do you offer?") always draw on and open with; empty turns it off |
 | `KB_ADMIN_TOKEN` | *(empty)* | when set, every POST/PUT/DELETE that changes data requires the `X-Admin-Token` header |
 
 </details>

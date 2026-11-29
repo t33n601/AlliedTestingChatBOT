@@ -102,7 +102,7 @@
       "lang": "en",
       "prompt": "What is a test environment audit?",
       "expected_intent": "kb_answer",
-      "expected_source": "testenviroment",
+      "expected_source": "testenvironment",
       "keywords_any": ["environment", "audit"]
     },
     {
