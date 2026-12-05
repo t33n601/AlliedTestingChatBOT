@@ -45,6 +45,16 @@
       <div id="motif" hidden></div>
 
       <div class="bench" aria-label="Assistant workspace">
+        <button type="button" class="rail-toggle" id="rail-toggle" aria-controls="rail" aria-expanded="true"
+                aria-label="Hide chat history" title="Hide chat history">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect class="rt-frame" x="3" y="4.5" width="18" height="15" rx="4"/>
+            <rect class="rt-bar" x="6" y="7.5" width="4" height="9" rx="2"/>
+          </svg>
+        </button>
+        <button type="button" class="rail-new" id="rail-new" aria-label="New chat" title="New chat" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-5"/><path d="M18.4 3.6a2 2 0 0 1 2.8 2.8L13 14.6l-3.6.8.8-3.6z"/></svg>
+        </button>
         <!-- left rail: runs + tune -->
         <aside class="rail" id="rail" aria-label="Menu">
           <div class="drawer-top">

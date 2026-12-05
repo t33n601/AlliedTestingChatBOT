@@ -95,7 +95,7 @@ def test_citation_list_is_not_a_context_dump():
 def test_rules_appended_after_a_real_answer_are_removed():
     import ragserver  # noqa: F401  (registers the tone instructions)
     text = ("Allied Testing provides security testing services, including penetration testing [2]. \n\n"
-            "Never invent facts.\nBe concise and professional, use short paragraphs or bullet lists. ")
+            "Never invent facts.\nBe ultra-brief: at most three short sentences or three bullets. ")
     sent, final, g = stream(text)
     assert final == "Allied Testing provides security testing services, including penetration testing [2]."
     assert g.dropped == 2

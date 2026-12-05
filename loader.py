@@ -1,6 +1,7 @@
 import os
 import psycopg2
 
+from chunking import split_markdown
 from vectorize import DB_DSN
 
 
@@ -35,12 +36,9 @@ def import_folder(folder="knowledge"):
             text = f.read()
 
         source = name[:-3]                  # aboutus.md -> aboutus
-        for part in text.split("\n#"):      # each heading starts a section
-            lines = part.strip().lstrip("#").strip().split("\n", 1)
-            if len(lines) < 2:              # heading without text: skip
-                continue
-            heading, body = lines
-            save_chunk(source, heading.strip(), body.strip())
+        # each heading starts a section; the same splitting as an upload in the UI (chunking.py)
+        for heading, body in split_markdown("\n" + text):
+            save_chunk(source, heading, body)
 
 
 # MAIN

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Widget demo · KB Helper</title>
+<style>
+  body { margin: 0; font-family: Georgia, "Times New Roman", serif; background: #f4f1ec; color: #2a2a2a; }
+  .top { background: #23303b; color: #fff; padding: 18px 8vw; display: flex; justify-content: space-between; align-items: center; }
+  .top b { font-size: 20px; letter-spacing: .5px; }
+  .top nav a { color: #cfd8df; margin-left: 22px; text-decoration: none; font-family: Helvetica, Arial, sans-serif; font-size: 14px; }
+  main { max-width: 760px; margin: 0 auto; padding: 56px 24px 120px; }
+  h1 { font-size: 40px; margin: 0 0 12px; }
+  .lead { font-size: 19px; color: #555; line-height: 1.6; }
+  .card { background: #fff; border-radius: 12px; padding: 22px 26px; margin-top: 36px; box-shadow: 0 2px 10px rgba(0,0,0,.06); font-family: Helvetica, Arial, sans-serif; }
+  .card h2 { margin-top: 0; font-size: 18px; }
+  pre { background: #23303b; color: #e9eef2; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 13px; }
+  .hint { color: #8a5a2b; font-size: 14px; }
+</style>
+</head>
+<body>
+  <div class="top"><b>Example Company</b><nav><a href="#">Services</a><a href="#">About</a><a href="#">Contact</a></nav></div>
+  <main>
+    <h1>Any website, one line of code</h1>
+    <p class="lead">This page stands in for a client's website. The chat button in the bottom-right corner is
+      KB Helper, added with a single &lt;script&gt; tag. It answers from the knowledge base and shows its sources.</p>
+    <p class="hint">→ Click the button in the bottom-right corner and ask something.</p>
+    <div class="card">
+      <h2>How to add it to a site</h2>
+      <pre>&lt;script src="http://localhost:8091/static/widget.js"
+        data-title="Allied Testing" defer&gt;&lt;/script&gt;</pre>
+      <p>Optional: <code>data-icon</code> for the avatar picture, <code>data-teaser="false"</code> to hide the greeting, <code>data-open="true"</code> to open it on load.</p>
+    </div>
+  </main>
+  <!-- demo page: every load starts like a first visit (greeting bubble, empty chat) -->
+  <script>try { Object.keys(sessionStorage).filter((k) => k.startsWith("kbWidget:")).forEach((k) => sessionStorage.removeItem(k)); } catch (e) {}</script>
+  <script src="widget.js" data-title="Allied Testing" data-lang="en" defer></script>
+</body>
+</html>

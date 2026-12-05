@@ -37,3 +37,6 @@ api.out.log
 
 # Langfuse keys (template: langfuse.example.yml)
 langfuse.yml
+
+# temporary upload folder of the web app
+web/.kb-upload-tmp/

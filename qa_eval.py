@@ -117,9 +117,23 @@ def build_request(case):
 
 
 def display_prompt(case):
+    """What the case sends, in words: broken requests have no question text, so name what is broken."""
     p = case.get("prompt") or ""
-    return {"$LONG_GIBBERISH": "(6,000 characters of random words)",
-            "$TOO_LONG": "(9,000 characters: “What is PgMex?” × 600)"}.get(p, p)
+    p = {"$LONG_GIBBERISH": "(6,000 characters of random words)",
+         "$TOO_LONG": "(9,000 characters: “What is PgMex?” × 600)"}.get(p, p)
+    req = case.get("request") or {}
+    if "messages" in req:
+        msgs = req["messages"]
+        if not msgs:
+            return "(a request with no messages at all)"
+        if msgs[-1].get("role") != "user":
+            return "(the chat ends with the assistant's message, not a question)"
+        if "content" not in msgs[-1]:
+            return "(a message without its text field)"
+    if not p.strip():
+        return "(a message of only spaces)"
+    extras = [f"{k}: {req[k]}" for k in ("model", "top_k") if k in req]
+    return f"{p} ({', '.join(extras)})" if extras else p
 
 
 # "$PROMPT_RULES" in forbidden_in_response: phrases of the system prompt and of every tone instruction.

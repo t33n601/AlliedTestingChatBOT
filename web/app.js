@@ -23,6 +23,9 @@
     ru: ["Какие услуги вы предлагаете?", "Как вы проводите тестирование безопасности?", "Расскажите о QA-консалтинге", "Какие AI-решения есть у компании?"],
     ro: ["Ce servicii oferiți?", "Cum faceți testarea securității?", "Spuneți-mi despre consultanța QA", "Ce soluții AI are compania?"],
   }[window.KB_I18N.lang];
+  const SUGGEST_STOP = new Set("what which how who do does did you your yours the a an of is are me about tell company allied testing has have can could please в о об по у вы ваш ваша ваши какие какой как расскажите компании компания есть ce care cum ce este sunt despre compania spuneți-mi".split(" "));
+  const topicWords = (text) => new Set(String(text || "").toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, " ")
+    .split(/\s+/).filter((w) => w && !SUGGEST_STOP.has(w)).map((w) => w.replace(/(s|es)$/, "")));
   /* the "not in the knowledge base" card speaks the language of the question */
   const isRu = (text) => /[а-яё]/i.test(text || "");
   const RO_HINT = /[ăâîșşțţ]|\b(ce|care|este|sunt|cum|unde|cine|despre|pentru|oferiți|oferiti|aveți|aveti|compania|companiei)\b/i;
@@ -274,7 +277,10 @@
       if (live && !msg.sources && !msg.seen.text) $(".answer", node).innerHTML = `<span class="waiting">${t("Looking at the photo…")}</span>`;
     }
     const rw = $(".rewrite", node);
-    if (msg.rewrite) { rw.hidden = false; rw.innerHTML = `${t("searched as →")} <b>${esc(msg.rewrite)}</b>`; }
+    /* the search line only makes sense next to an answer from the knowledge base: small talk and
+       off-topic replies have no sources, so "searched as → What's the weather" stays hidden */
+    if (msg.rewrite && msg.sources && msg.sources.length) { rw.hidden = false; rw.innerHTML = `${t("searched as →")} <b>${esc(msg.rewrite)}</b>`; }
+    else rw.hidden = true;
     const think = $(".think", node);
     if (msg.think) {
       think.hidden = false;
@@ -293,7 +299,7 @@
       const na = NOANSWER(msg.noAnswer);
       ans.innerHTML = `<div class="noanswer">
         <h4>${na.title}</h4>
-        <p>${na.body(pct)}</p>
+        <p>${msg.noAnswer.text ? esc(msg.noAnswer.text) : na.body(pct)}</p>
         <div class="noanswer-acts">
           <button type="button" data-act="new">${na.again}</button>
           <a href="#documents">${na.add} →</a>
@@ -332,6 +338,7 @@
     });
     $("#empty").hidden = history.length > 0;
     setEmpty(!history.length);
+    setSourcesCol();
     history.forEach((m, i) => messagesEl.append(m.role === "user" ? userBubble(m.content, m.image) : addBotFromHistory(m, i)));
     if (history.length) scrollDown(true); else messagesEl.scrollTop = 0;   // an empty chat opens at its top
     const last = lastAnswerIndex();
@@ -344,12 +351,21 @@
 
   /* an empty chat hides the pipeline and the sources column; the first question slides them in */
   function setEmpty(on) { document.body.classList.toggle("chat-empty", on); }
+  /* the sources column opens only once an answer of this chat has sources: "Hello!" alone leaves it closed */
+  const NO_SOURCES_COL = new URLSearchParams(location.search).has("nosources");
+  const hasSources = (m) => m && m.role !== "user" && !m.declined && !m.noAnswer && m.sources && m.sources.length > 0;
+  function setSourcesCol(extra) {
+    /* ?nosources (demo recordings) keeps the column closed whatever the answers have */
+    document.body.classList.toggle("no-sources", NO_SOURCES_COL || !(history.some(hasSources) || hasSources(extra)));
+  }
 
   function renderNext() {
     $$(".next", messagesEl).forEach((n) => n.remove());
     if (!history.length || busy || !prefs.next) return;
-    const asked = new Set(history.filter((m) => m.role === "user").map((m) => m.content));
-    const qs = EXAMPLES.filter((q) => !asked.has(q)).slice(0, 2);
+    /* skip a suggestion already asked in other words: "What services do you offer?" after
+       "What services does Allied Testing offer?" has the same content words */
+    const asked = history.filter((m) => m.role === "user").map((m) => topicWords(m.content));
+    const qs = EXAMPLES.filter((q) => { const w = topicWords(q); return !asked.some((a) => w.size && [...w].every((x) => a.has(x))); }).slice(0, 2);
     if (!qs.length) return;
     const box = el("div", "next", `<span>${t("Ask next")}</span>`);
     box.setAttribute("role", "group");
@@ -459,6 +475,29 @@
   });
   $("#m-chats").addEventListener("click", () => (Drawer.isOpen ? Drawer.close() : Drawer.open()));
   $("#drawer-scrim").addEventListener("click", () => Drawer.close());
+
+  /* hide / show the chat history column on desktop; remembered between visits */
+  const railToggle = $("#rail-toggle");
+  const setRail = (hidden) => {
+    document.body.classList.toggle("rail-hidden", hidden);
+    railToggle.setAttribute("aria-expanded", String(!hidden));
+    const label = t(hidden ? "Show chat history" : "Hide chat history");
+    railToggle.setAttribute("aria-label", label);
+    railToggle.title = label;
+    store.set("kb.railHidden", hidden);
+    $("#rail-new").tabIndex = hidden ? 0 : -1;
+  };
+  setRail(!!store.get("kb.railHidden", false));
+  railToggle.addEventListener("click", () => {
+    setRail(!document.body.classList.contains("rail-hidden"));
+  });
+  $("#rail-new").addEventListener("click", () => {
+    $("#new-chat").click();
+    // a new chat looks the same as an empty one: show that the click worked
+    const c = $("#composer");
+    c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash");
+    $("#input").focus();
+  });
   addEventListener("keydown", (e) => { if (e.key === "Escape") Drawer.close(); });
   (() => {   // swipe left to close
     let x0 = null, y0 = 0;
@@ -954,7 +993,7 @@
           schedule();
         } else if (event === "no_answer") {
           const lang = noAnswerLang(text);
-          msg.noAnswer = { best: data.best_score, min: data.min_score, lang, ru: lang === "ru" };
+          msg.noAnswer = { best: data.best_score, min: data.min_score, lang, ru: lang === "ru", text: data.text || "" };
           Pipe.set("augment", "done", pl(0, "chunk"));
           Pipe.set("generate", "done", t("not in KB"));
           schedule();
@@ -980,6 +1019,7 @@
           msg.model = data.model;
           msg.tokens = data.tokens;
           msg.tone = settings.tone;
+          setSourcesCol(msg);
           if (!msg.noAnswer) Pipe.set("generate", "done", `${fmtMs(data.timings.total_ms - (data.timings.vision_ms || 0))} · ${data.tokens} tok`);
         } else if (event === "error") {
           throw new Error(data.detail);
@@ -1142,7 +1182,7 @@
     if (!wasDrawer && !matchMedia("(max-width: 700px)").matches) input.focus();
   });
   /* settings: tone, number of sources, model */
-  const settings = Object.assign({ tone: "formal", top_k: 5, model: "" }, store.get("kb.settings", {}));
+  const settings = Object.assign({ tone: "formal", top_k: 8, model: "" }, store.get("kb.settings", {}));
   const saveSettings = () => store.set("kb.settings", settings);
   function toneName(v) { return t(v.charAt(0).toUpperCase() + v.slice(1)); }
   function paintSettings() {
@@ -1220,6 +1260,8 @@
       Models.def = r.default; Models.vision = r.vision || null;
       $("#attach").hidden = !Models.vision;
       if (settings.model && !r.models.includes(settings.model)) { settings.model = ""; saveSettings(); }
+      // one model offered: it is chosen automatically (a photo goes to the vision model first), no menu to show
+      $("#model-btn").hidden = Models.list.length < 2;
       paintModels();
     } catch (e) { toast(t("Models: {e}", { e: e.message })); }
   }

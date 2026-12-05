@@ -22,7 +22,7 @@ if [ -f .env.local ]; then set -a; . ./.env.local; set +a; fi
 PORT="${KB_PORT:-8091}"
 URL="http://localhost:$PORT"
 OLLAMA="${OLLAMA_HOST:-http://localhost:11434}"
-CHAT_MODEL="${KB_CHAT_MODEL:-qwen3:1.7b}"
+CHAT_MODEL="${KB_CHAT_MODEL:-qwen3-vl:4b-instruct}"
 EMBED_MODEL="${KB_EMBED_MODEL:-nomic-embed-text}"
 PID_FILE="$DIR/.kb.pid"
 TUNNEL_PID="$DIR/.kb-tunnel.pid"
@@ -123,7 +123,10 @@ start() {
   if command -v lsof >/dev/null && lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
     die "port $PORT is busy with another program (lsof -i :$PORT)"
   fi
-  nohup .venv/bin/uvicorn ragserver:app --port "$PORT" >>"$LOG" 2>&1 &
+  # KB_RELOAD=1 (default): the server restarts by itself when a .py file changes; KB_RELOAD=0 for a demo
+  reload=()
+  [ "${KB_RELOAD:-1}" = "1" ] && reload=(--reload --reload-dir "$DIR" --reload-include "*.py" --reload-exclude ".venv/*")
+  nohup .venv/bin/uvicorn ragserver:app --port "$PORT" ${reload[@]+"${reload[@]}"} >>"$LOG" 2>&1 &
   echo $! >"$PID_FILE"
   wait_for 60 server_up || die "server did not start, see: ./kbhelper logs"
   ok "$URL"

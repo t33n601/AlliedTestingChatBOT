@@ -13,12 +13,25 @@ SUPPORTED = {".md", ".markdown", ".txt", ".pdf", ".docx"}
 
 
 def split_markdown(text):
-    chunks = []
-    for part in text.split("\n#"):
-        lines = part.strip().lstrip("#").strip().split("\n", 1)
-        if len(lines) < 2 or not lines[1].strip():
+    """One chunk per heading. Its heading is the whole path of headings above it
+    ("Contacts › Moldova Office", "Leadership › Aleksandar Aleksandrich › Head of Serbia Office"),
+    so a passage that is only an address or a role still says what it belongs to, both in the
+    sources list and in its embedding. Headings with no text of their own make no chunk of their own."""
+    chunks, path = [], []
+    for n, part in enumerate(text.split("\n#")):
+        level = len(part) - len(part.lstrip("#")) + 1          # "## x" was split as "# x": one # was eaten
+        lines = part.lstrip("#").strip().split("\n", 1)
+        heading = lines[0].strip()
+        if not heading:
             continue
-        chunks.append((lines[0].strip(), lines[1].strip()))
+        body = lines[1].strip() if len(lines) > 1 else ""
+        if n == 0:          # text before the first heading: its first line names it
+            title = heading
+        else:
+            path = [(lvl, h) for lvl, h in path if lvl < level] + [(level, heading)]
+            title = " › ".join(h for _, h in path)
+        if body:
+            chunks.append((title, body))
     return chunks
 
 

@@ -1932,3 +1932,80 @@ body.no-anim .bench, body.no-anim .pipeline, body.no-anim .evidence, body.no-ani
    a flex item with overflow: hidden may shrink to nothing) */
 .runs > *, .run-main > * { flex-shrink: 0; }
 .run-main span { display: block; min-height: 1.3em; }
+
+/* phone: photo button, both chips and Send stay on one row; a long model name ("qwen3-vl:4b-instruct") is cut with … */
+@media (max-width: 700px) {
+  .composer #model-btn { max-width: 112px; }
+  .composer .model-chip .sc-ic { display: none; }
+}
+
+/* ---- hide / show the chat history column (desktop), like ChatGPT: a panel icon at the top left;
+   the bar inside the icon is the sidebar: wide while it is open, a thin line once it is hidden ---- */
+.rail-toggle, .rail-new { display: none; }
+@media (min-width: 1101px) {
+  .bench { position: relative; }
+  .rail { transition: opacity .3s ease, padding .45s cubic-bezier(.2, .8, .2, 1); }
+  .rail > .chats-panel .panel-head .btn-primary { width: calc(100% - 48px); margin-left: 48px; }
+  .rail-toggle, .rail-new {
+    display: grid; place-items: center; position: absolute; z-index: 6; top: 20px; left: 16px;
+    width: 38px; height: 38px; border-radius: 9px; cursor: pointer; padding: 0;
+    background: transparent; border: none; color: var(--muted);
+    transition: background .18s, color .18s, opacity .25s, transform .35s cubic-bezier(.2, .8, .2, 1);
+  }
+  .rail-toggle:hover, .rail-new:hover { background: var(--hover); color: var(--strong); }
+  .rail-toggle:active, .rail-new:active { transform: scale(.92); }
+  .rail-toggle:focus-visible, .rail-new:focus-visible { outline: 2px solid var(--red-text); outline-offset: 2px; }
+  .rail-toggle svg, .rail-new svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7;
+    stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+  /* a switch: the knob springs from one side to the other and takes the accent colour while the history is shown */
+  .rt-frame { transition: stroke .3s; }
+  .rt-bar { fill: var(--red-text); stroke: none; transform-box: fill-box; transform-origin: center;
+    transition: transform .35s cubic-bezier(.4, 0, .2, 1), fill .35s cubic-bezier(.4, 0, .2, 1); }
+  .rail-toggle:hover .rt-frame { stroke: var(--strong); }
+  /* the compose icon appears next to the toggle only while the history is hidden */
+  .rail-new { left: 58px; opacity: 0; pointer-events: none; transform: translateX(-8px); }
+  body.rail-hidden .rail-new { opacity: 1; pointer-events: auto; transform: none; }
+  body.rail-hidden .rt-bar { transform: translateX(8px); fill: currentColor; }
+  /* the composer lights up when a new chat is started from the compose icon */
+  .composer.flash { animation: composer-flash .7s ease-out; }
+  @keyframes composer-flash { 0% { box-shadow: 0 0 0 0 var(--accent-soft); border-color: var(--red-text); }
+    100% { box-shadow: 0 0 0 14px transparent; } }
+  body.rail-hidden .bench { grid-template-columns: 0px minmax(0, 1fr) 360px; }
+  body.rail-hidden.chat-empty .bench { grid-template-columns: 0px minmax(0, 1fr) 0px; }
+  body.rail-hidden .rail { padding-left: 0; padding-right: 0; border-right-color: transparent; opacity: 0; pointer-events: none; overflow: hidden; }
+  body.rail-hidden .chat > .card-head { padding-left: 112px; }
+}
+
+/* ---- no answer with sources yet (empty chat, small talk, "not in the knowledge base"): the sources column stays closed ---- */
+@media (min-width: 1101px) {
+  body.no-sources .bench { grid-template-columns: 280px minmax(0, 1fr) 0px; }
+  body.rail-hidden.no-sources .bench { grid-template-columns: 0px minmax(0, 1fr) 0px; }
+  body.no-sources .evidence { opacity: 0; border-left-color: transparent; pointer-events: none; transition: opacity .2s ease, border-color .2s; }
+}
+@media (min-width: 701px) and (max-width: 1100px) {
+  body.no-sources .evidence { display: none; }
+}
+
+/* ---- lighter chat header: no second bar under the navigation. The title row blends into the chat
+   (no border, no own background, smaller title) and answers fade out under it instead of a hard line ---- */
+@media (min-width: 701px) {
+  .chat > .card-head { border-bottom-color: transparent; background: transparent; padding-top: 22px; padding-bottom: 6px; position: relative; z-index: 2; }
+  /* the navigation already says "Assistant": the title stays only for screen readers */
+  .chat > .card-head h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .chat > .card-head { justify-content: flex-end; min-height: 58px; }
+  /* messages scrolling up fade out softly instead of being cut by the edge of the list */
+  .messages { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 36px);
+              mask-image: linear-gradient(to bottom, transparent 0, #000 36px); }
+  .chat .messages { padding-top: 36px; }   /* the first message starts below the fade, fully visible */
+  .chat > .card-head .run-status { border-color: transparent; color: var(--dim); }
+  .pipeline { border-bottom-color: transparent; }
+}
+
+/* ---- the history column keeps its head in place: only the chat list scrolls. With many chats the whole
+   column used to scroll, and "New chat" slid up under the fixed panel icon ---- */
+@media (min-width: 1101px) {
+  .rail { overflow: hidden; }
+  .rail > .chats-panel { min-height: 0; overflow: hidden; }
+  .rail > .chats-panel > :not(.runs) { flex-shrink: 0; }
+  .rail > .chats-panel .runs { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+}
