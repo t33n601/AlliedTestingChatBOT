@@ -112,7 +112,7 @@ function Start-Kb {
     Write-Host ""; Write-Host "  creating .venv and installing requirements..."
     $exe = $py[0]; $pyArgs = @($py | Select-Object -Skip 1) + @("-m", "venv", ".venv")
     & $exe @pyArgs
-    & $VenvPy -m pip install -q -r requirements.txt
+    & $VenvPy -m pip install -q -r backend\requirements.txt
     if ($LASTEXITCODE -ne 0) { Die "pip install failed" }
   }
   Ok
@@ -123,14 +123,14 @@ function Start-Kb {
   $chunks = Sql "SELECT count(*) FROM kb_chunks"
   if ($chunks -eq "0") {
     Write-Host ""; Write-Host "  empty, loading knowledge\ ..."
-    & $VenvPy loader.py | Out-Null
+    & $VenvPy backend\loader.py | Out-Null
     if ($LASTEXITCODE -ne 0) { Die "loader.py failed" }
     $chunks = Sql "SELECT count(*) FROM kb_chunks"
   }
   $missing = Sql "SELECT count(*) FROM kb_chunks WHERE body_vec IS NULL"
   if ($missing -ne "0") {
     Write-Host ""; Write-Host "  embedding $missing chunks..."
-    & $VenvPy vectorize.py | Out-Null
+    & $VenvPy backend\vectorize.py | Out-Null
     if ($LASTEXITCODE -ne 0) { Die "vectorize.py failed" }
   }
   Ok "$chunks chunks"
@@ -140,7 +140,7 @@ function Start-Kb {
   if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) {
     Die "port $Port is busy with another program"
   }
-  $p = Start-Process -FilePath $VenvPy -ArgumentList "-m", "uvicorn", "ragserver:app", "--port", $Port `
+  $p = Start-Process -FilePath $VenvPy -ArgumentList "-m", "uvicorn", "ragserver:app", "--app-dir", "backend", "--port", $Port `
          -WorkingDirectory $Dir -WindowStyle Hidden -PassThru `
          -RedirectStandardOutput $OutLog -RedirectStandardError $Log
   Set-Content -Path $PidFile -Value $p.Id

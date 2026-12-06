@@ -121,21 +121,22 @@ On the first run it also pulls the models, creates the virtualenv, loads the kno
 ```bash
 # 1. models
 ollama pull nomic-embed-text
+ollama pull qwen3-vl:4b-instruct
 ollama pull qwen3:1.7b
 
 # 2. python env
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
 
-# 3. database (pgvector schema is created from schema.sql)
+# 3. database (pgvector schema is created from backend/schema.sql)
 docker compose up -d kb_vectordb
 
 # 4. load and embed the knowledge base (run once)
-python loader.py        # 26 documents → 149 chunks
-python vectorize.py     # embeddings for every chunk
+python backend/loader.py        # backend/knowledge/*.md → 174 chunks
+python backend/vectorize.py     # embeddings for every chunk
 
-# 5. start
-uvicorn ragserver:app --port 8091
+# 5. start (the server serves the web app from frontend/)
+uvicorn ragserver:app --app-dir backend --port 8091
 ```
 
 Then open the app at `localhost:8091` and the interactive API docs (Swagger) at `localhost:8091/docs`.
@@ -149,7 +150,8 @@ Then open the app at `localhost:8091` and the interactive API docs (Swagger) at 
 |---|---|---|
 | `KB_DB_DSN` | local `knowledge_db` on port 5435 | Postgres connection string |
 | `OLLAMA_HOST` | `http://localhost:11434` | Ollama server |
-| `KB_CHAT_MODEL` | `qwen3:1.7b` | default chat model |
+| `KB_CHAT_MODEL` | `qwen3-vl:4b-instruct` | the model that writes the answers (and reads photos) |
+| `KB_REWRITE_MODEL` | `qwen3:1.7b` | turns the question into an English search query |
 | `KB_LANG_MODEL` | `qwen3-vl:4b-instruct` | model for Russian and Romanian answers when the user has not picked one (used only if installed; empty turns it off) |
 | `KB_EMBED_MODEL` | `nomic-embed-text` | embedding model |
 | `KB_MIN_SCORE` | `0.62` | below this best-match score the assistant answers "not in the knowledge base" |
@@ -232,22 +234,30 @@ thread, so Langfuse never slows down or breaks an answer.
 ## 📁 Project structure
 
 ```
-kbhelper             one-command launcher for macOS / Linux (kbhelper.cmd on Windows)
-ragserver.py         FastAPI app: RAG pipeline, SSE streaming, map, documents API
-answer_guard.py      output filter: removes leaked instructions, adds missing [n] citations
-quality.py           Quality page API: background runs of the QA dataset, run history, user feedback
-qa_eval.py           dataset checks shared by pytest and the Quality page
-loader.py            imports knowledge/*.md into Postgres
-chunking.py          parses PDF / DOCX / MD / TXT and splits by headings
-vectorize.py         fills embeddings for every chunk
-langfuse_tracing.py  Langfuse tracing (keys in langfuse.yml, template langfuse.example.yml)
-schema.sql           pgvector extension + kb_chunks table
-web/                 the web app (index.html, app.js, style.css)
-knowledge/           26 source documents
-chat_ui.py, ui/      the first Gradio version of the chat
-tests/               qa_dataset.json, qa_auto/ (pytest), qa_manual/ (test cases, bug reports)
-pytest.ini           test paths and markers: positive, negative, llm, e2e
-design/              design mockups and exports
+backend/                     everything that runs on the server (Python)
+  ragserver.py               FastAPI app: RAG pipeline, router, SSE streaming, map, documents API
+  llm.py                     where the text model runs (one place to swap it)
+  answer_guard.py            output filter: removes leaked instructions, adds missing [n] citations
+  chunking.py                parses PDF / DOCX / MD / TXT and splits by headings
+  loader.py                  imports knowledge/*.md into Postgres
+  vectorize.py               fills embeddings for every chunk
+  quality.py · qa_eval.py    Quality page API and the dataset checks shared with pytest
+  langfuse_tracing.py        Langfuse tracing (keys in langfuse.yml, template langfuse.example.yml)
+  motif.py                   the generated background pattern (/motif.svg)
+  chat_ui.py                 the first Gradio version of the chat
+  schema.sql                 pgvector extension + kb_chunks table
+  requirements.txt
+  knowledge/                 the Allied Testing source documents
+  tests/                     qa_dataset.json, qa_questions_100.json, qa_auto/ (pytest), qa_manual/
+frontend/                    everything that runs in the browser (served at /static)
+  index.html · app.js · style.css · i18n.js    the web app (assistant, map, documents, quality)
+  widget.js · widget-demo.html                 the embeddable chat widget and its demo page
+  deck/ · pres/                                the presentation (slides + videos)
+  brand/ · assets/ · vendor/                   logo and icons, images, marked + DOMPurify
+kbhelper · kbhelper.cmd      one-command launcher (macOS / Linux, Windows via scripts/kbhelper.ps1)
+docker-compose.yaml          Postgres + pgvector (and an optional pgAdmin)
+pytest.ini                   run `pytest` from the project root
+design/ · docs/ · demo/      mockups, screenshots, demo photos
 ```
 
 ## 📄 License

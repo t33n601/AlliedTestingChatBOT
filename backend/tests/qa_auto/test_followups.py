@@ -234,6 +234,8 @@ def test_synonyms_lead_to_the_documents_words():
     assert with_synonyms("Where are your offices?") == "Where are your offices?"
     assert with_synonyms("Who created the company?") == "Who created the company? (founded)"
     assert with_synonyms("What is PgMex?") == "What is PgMex?"
+    assert with_synonyms("Allied Testing company addresses") == "Allied Testing company addresses (offices)"
+    assert with_synonyms("Where is the company located?") == "Where is the company located? (offices)"
 
 
 def test_founded_synonym_only_for_the_company():

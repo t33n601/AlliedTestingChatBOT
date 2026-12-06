@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 import psycopg2
 
 from chunking import split_markdown
@@ -28,7 +29,7 @@ def save_chunk(source, heading, body):
             conn.close()
 
 
-def import_folder(folder="knowledge"):
+def import_folder(folder=Path(__file__).resolve().parent / "knowledge"):
     for name in sorted(os.listdir(folder)):
         if not name.endswith(".md"):
             continue

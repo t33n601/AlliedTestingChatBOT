@@ -12,8 +12,8 @@ jobs:
         run: |
           python3 -m venv .venv
           . .venv/bin/activate
-          pip install -r requirements.txt
+          pip install -r backend/requirements.txt
       - name: Run Selenium test
         run: |
           . .venv/bin/activate
-          pytest tests/qa_auto/test_ui_selenium.py::test_open_chat_ui -m e2e -v
+          pytest backend/tests/qa_auto/test_ui_selenium.py::test_open_chat_ui -m e2e -v

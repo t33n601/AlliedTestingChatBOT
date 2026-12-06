@@ -10,7 +10,7 @@ STATS_URL = API_URL.rsplit("/", 1)[0] + "/stats"
 UI_HOST = os.getenv("KB_UI_HOST", "127.0.0.1")
 UI_PORT = int(os.getenv("KB_UI_PORT", "7871"))
 
-UI_DIR = Path(__file__).parent / "ui"
+UI_DIR = Path(__file__).resolve().parent.parent / "frontend" / "brand"
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
          '<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700'
          '&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700'
@@ -74,7 +74,7 @@ def logo_data_uri():
     return "data:image/png;base64," + base64.b64encode(raw).decode()
 
 
-from ui.motif import motif_svg  # noqa: E402
+from motif import motif_svg  # noqa: E402
 
 
 def fetch_stats():

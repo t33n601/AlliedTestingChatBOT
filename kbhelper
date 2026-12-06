@@ -98,7 +98,7 @@ start() {
   if [ ! -x .venv/bin/uvicorn ]; then
     printf "\n  creating .venv and installing requirements…\n"
     python3 -m venv .venv
-    .venv/bin/pip install -q -r requirements.txt || die "pip install failed"
+    .venv/bin/pip install -q -r backend/requirements.txt || die "pip install failed"
   fi
   ok
 
@@ -107,14 +107,14 @@ start() {
   sql() { docker exec "$DB" psql -U kbuser -d knowledge_db -tAc "$1" 2>/dev/null | tr -d ' '; }
   chunks=$(sql "SELECT count(*) FROM kb_chunks" || echo 0)
   if [ "${chunks:-0}" = "0" ]; then
-    printf "\n  empty, loading knowledge/ …\n"
-    .venv/bin/python loader.py >/dev/null || die "loader.py failed"
+    printf "\n  empty, loading backend/knowledge/ …\n"
+    .venv/bin/python backend/loader.py >/dev/null || die "backend/loader.py failed"
     chunks=$(sql "SELECT count(*) FROM kb_chunks")
   fi
   missing=$(sql "SELECT count(*) FROM kb_chunks WHERE body_vec IS NULL" || echo 0)
   if [ "${missing:-0}" != "0" ]; then
     printf "\n  embedding %s chunks…\n" "$missing"
-    .venv/bin/python vectorize.py >/dev/null || die "vectorize.py failed"
+    .venv/bin/python backend/vectorize.py >/dev/null || die "backend/vectorize.py failed"
   fi
   ok "$chunks chunks"
 
@@ -125,8 +125,8 @@ start() {
   fi
   # KB_RELOAD=1 (default): the server restarts by itself when a .py file changes; KB_RELOAD=0 for a demo
   reload=()
-  [ "${KB_RELOAD:-1}" = "1" ] && reload=(--reload --reload-dir "$DIR" --reload-include "*.py" --reload-exclude ".venv/*")
-  nohup .venv/bin/uvicorn ragserver:app --port "$PORT" ${reload[@]+"${reload[@]}"} >>"$LOG" 2>&1 &
+  [ "${KB_RELOAD:-1}" = "1" ] && reload=(--reload --reload-dir "$DIR/backend" --reload-include "*.py")
+  nohup .venv/bin/uvicorn ragserver:app --app-dir backend --port "$PORT" ${reload[@]+"${reload[@]}"} >>"$LOG" 2>&1 &
   echo $! >"$PID_FILE"
   wait_for 60 server_up || die "server did not start, see: ./kbhelper logs"
   ok "$URL"

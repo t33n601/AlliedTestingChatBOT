@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KB Helper · Allied Testing</title>
+<link rel="icon" href="../assets/hammer-128.webp">
+<!--
+  KB Helper presentation: the slides designed in pen.dev (slides/*.jpeg, exported at 2x)
+  with the demo videos playing on top of the video slides.
+  Keys: → / Space next · ← back · F full screen · N speaker notes · Home / End
+-->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: linear-gradient(90deg, #25201D, #28201E); font-family: "Titillium Web", system-ui, sans-serif; }
+  .stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: center; }
+  .slide { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility 0s .45s; }
+  .slide.active { opacity: 1; visibility: visible; transition: opacity .45s ease, visibility 0s; }
+  .slide > img { width: 1920px; height: 1080px; display: block; user-select: none; -webkit-user-drag: none; }
+  /* the video sits exactly on the video area of the pen.dev design */
+  .slide video { position: absolute; left: 364px; top: 314px; width: 1193px; height: 669px; object-fit: contain;
+    background: #0b0807; border-radius: 21px; cursor: pointer; }
+  .notes { position: fixed; left: 0; right: 0; bottom: 0; max-height: 34vh; overflow: auto; display: none; z-index: 5;
+    background: rgba(14,10,9,.96); border-top: 2px solid #9C4434; padding: 16px 28px 20px; color: #F3EFEA; font-size: 19px; line-height: 1.5; white-space: pre-wrap; }
+  .notes.on { display: block; }
+  .notes b { color: #E58A70; font: 600 13px/1 ui-monospace, monospace; letter-spacing: .12em; display: block; margin-bottom: 8px; }
+  .hint { position: fixed; right: 16px; top: 12px; font: 12px/1 ui-monospace, monospace; color: rgba(163,146,135,.6); transition: opacity 1s; z-index: 5; }
+
+  /* a video opened full size */
+  .lightbox { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; background: rgba(8,6,5,.92); }
+  .lightbox.on { display: flex; }
+  .lightbox video { max-width: 94vw; max-height: 90vh; border-radius: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.6); background: #000; }
+  .lightbox .close { position: absolute; top: 18px; right: 22px; font: 600 14px/1 ui-monospace, monospace; letter-spacing: .1em; color: #D3C4BA;
+    background: rgba(45,33,29,.9); border: 1px solid #5E463D; border-radius: 999px; padding: 10px 16px; cursor: pointer; }
+  .slide video:hover { outline: 3px solid rgba(229,138,112,.55); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage"></div>
+<div class="lightbox" id="lightbox"><video controls playsinline></video><button class="close" type="button">ESC · CLOSE</button></div>
+<div class="notes" id="notes"></div>
+<div class="hint" id="hint">→ next · ← back · F full screen · N notes</div>
+<script>
+(() => {
+  const SLIDES = ["UxNcD", "nIxBw", "DqI2k", "XdCk9", "v4SY3", "o1VWZt", "yERvW", "LNP1o", "BgkQt", "Hn1hz", "a5NJTZ"];
+  const NOTES = ["«Здравствуйте, меня зовут … Я покажу KB Helper — ассистента по базе знаний Allied Testing. Он отвечает на вопросы о компании по её документам и всегда показывает, откуда взят ответ.»", "«На сайте Allied около 30 страниц. Чтобы найти один факт, надо знать, где искать. А обычный чат-бот вашу компанию не знает и выдумывает.»", "«Здороваюсь — бот отвечает по-человечески. Спрашиваю, сколько сотрудников — 800+, и цифра в квадратике ведёт к документу-источнику.»", "«Документы режу на 174 куска по заголовкам, каждый превращаю в вектор. Вопрос тоже становится вектором, ищу ближайшие куски — по смыслу, по словам и по заголовкам. Модель отвечает только по найденному, ответ проверяется перед показом.»", "«На курсе мы сделали базового бота. Я добавил: гибридный поиск, честное «нет в базе», маршрутизатор, ссылки на источники, три языка и вопросы по фото.»", "«Выручки в документах нет — бот так и говорит. Про борщ — вежливо объясняет, что это не его тема. Для финансовых клиентов бот, который выдумывает, опаснее, чем бот, который говорит «не знаю».»", "«Бот отвечает на языке вопроса. А фото сначала рассматривает отдельная модель, потом бот ищет ответ в базе.»", "«Мини-чат ставится на любой сайт одной строкой. Например, на alliedtesting.com как помощник для клиентов.»", "«Я подошёл к боту как тестировщик: 100 вопросов — обычные, с опечатками, на трёх языках, не по теме, попытки взлома. Было 11 ошибок, стала одна. Плюс 115 автотестов на pytest и Selenium.»", "«Браузер говорит с сервером на FastAPI, ответ приходит потоком. Документы и векторы — в PostgreSQL с pgvector в Docker, модели — локально через Ollama. Каждый запрос пишется в Langfuse.»\n\n«Поиск я написал сам, без LangChain, чтобы контролировать каждый шаг. Интерфейс на чистом JavaScript, без фреймворков. Три модели — каждая на своей задаче, так быстрее, чем одна большая.»", "«Всё работает на ноутбуке — для банков это часто обязательно. Ограничение: маленькая модель иногда путается в сложных вопросах. Дальше — модель побольше как опция, Confluence и Jira, виджет на сайте.»\n\n«Спасибо! Буду рад ответить на вопросы.»"];
+  const VIDEOS = { 2: "../pres/videos/03-solution.mp4", 6: "../pres/videos/08-languages-photos.mp4", 7: "../pres/videos/09-widget.mp4" };
+  const stage = document.getElementById("stage"), notesEl = document.getElementById("notes");
+  const els = SLIDES.map((id, k) => {
+    const s = document.createElement("section"); s.className = "slide";
+    s.innerHTML = `<img src="slides/${id}.jpeg" alt="Slide ${k + 1}">` +
+      (VIDEOS[k] ? `<video src="${VIDEOS[k]}" muted playsinline preload="auto"></video>` : "");
+    stage.append(s); return s;
+  });
+  /* a click on a video opens it full size with controls, from where it was; Esc or a click outside closes it */
+  const box = document.getElementById("lightbox"), big = box.querySelector("video");
+  const openBig = (v) => { v.pause(); big.src = v.getAttribute("src"); big.currentTime = v.ended ? 0 : v.currentTime; box.classList.add("on"); big.play().catch(() => {}); };
+  const closeBig = () => { big.pause(); box.classList.remove("on"); };
+  document.querySelectorAll(".slide video").forEach((v) => v.addEventListener("click", (e) => { e.stopPropagation(); openBig(v); }));
+  box.addEventListener("click", (e) => { if (e.target !== big) closeBig(); });
+  /* the slide fills the window: it may lose up to 6% at the edges (only empty margin there), the page around it has the slide's own edge colour */
+  const fit = () => {
+    const a = innerWidth / 1920, b = innerHeight / 1080;
+    const k = Math.min(Math.max(a, b), Math.min(a, b) * 1.06);
+    stage.style.transform = `translate(-50%, -50%) scale(${k})`;
+  };
+  addEventListener("resize", fit); fit();
+
+  let cur = 0;
+  function show(i) {
+    cur = Math.max(0, Math.min(SLIDES.length - 1, i));
+    els.forEach((s, k) => {
+      s.classList.toggle("active", k === cur);
+      const v = s.querySelector("video");
+      if (!v) return;
+      if (k === cur) { v.currentTime = 0; setTimeout(() => { if (cur === k) v.play().catch(() => {}); }, 600); }
+      else v.pause();
+    });
+    notesEl.innerHTML = `<b>${cur + 1} / ${SLIDES.length}</b>`; notesEl.append(document.createTextNode(NOTES[cur] || ""));
+    history.replaceState(null, "", "#" + (cur + 1));
+  }
+  addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (box.classList.contains("on")) { if (k === "Escape" || k === "Backspace") { e.preventDefault(); closeBig(); } return; }
+    if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(k)) { e.preventDefault(); show(cur + 1); }
+    else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(k)) { e.preventDefault(); show(cur - 1); }
+    else if (k === "Home") show(0);
+    else if (k === "End") show(SLIDES.length - 1);
+    else if ("fFаА".includes(k)) document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+    else if ("nNтТ".includes(k)) notesEl.classList.toggle("on");
+  });
+  stage.addEventListener("click", (e) => show(cur + (e.clientX < innerWidth / 3 ? -1 : 1)));
+  setTimeout(() => { document.getElementById("hint").style.opacity = 0; }, 4000);
+  show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+})();
+</script>
+</body>
+</html>

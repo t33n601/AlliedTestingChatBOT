@@ -24,6 +24,7 @@ from chunking import file_to_chunks
 from langfuse_tracing import langfuse, new_id, now_iso, usage
 from quality import build_router
 from vectorize import DB_DSN, EMBED_MODEL, embed_chunk, embed_query, make_vector
+import llm
 
 # 4b answers: with 8 sources qwen3:1.7b often misses the passage that holds the answer
 CHAT_MODEL = os.getenv("KB_CHAT_MODEL", "qwen3-vl:4b-instruct")
@@ -35,6 +36,11 @@ LANG_MODEL = os.getenv("KB_LANG_MODEL", "qwen3-vl:4b-instruct")
 # reads photos and screenshots sent to the chat: the first one installed (instruct = no hidden reasoning, faster)
 VISION_MODELS = [m for m in [os.getenv("KB_VISION_MODEL")] if m] or ["qwen3-vl:8b-instruct", "qwen3-vl:8b"]
 OLLAMA_URL = os.getenv("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
+if llm.use_cloud():
+    # every step that writes text goes to one model (see llm.py); the search and the embeddings stay local
+    CHAT_MODEL = REWRITE_MODEL = LANG_MODEL = llm.CLOUD_MODEL
+    VISION_MODELS = [llm.CLOUD_MODEL]
+print(f"[llm] text model: {llm.provider()} · {CHAT_MODEL}")
 ADMIN_TOKEN = os.getenv("KB_ADMIN_TOKEN", "")      # empty = write endpoints are open (local dev)
 MAX_DISTANCE = 0.5
 TOP_K = 8   # the passage with the answer is often 6th-8th
@@ -47,8 +53,10 @@ SOURCE_RENAMES = {"whyalied": "whyallied", "financialengineeng": "financialengin
 MAX_MESSAGE_CHARS = 8000   # longer chat messages are rejected with 400
 MAX_IMAGE_BYTES = 8 * 1024 * 1024   # the UI downsizes photos to ~0.3 MB, this only stops abuse
 COLUMNS = "id, source, heading, body, source_vec, heading_vec, body_vec"
-WEB_DIR = Path(__file__).parent / "web"
-UI_DIR = Path(__file__).parent / "ui"
+# the web app lives next to this folder: frontend/ (app, widget, presentation) and frontend/brand/ (logo, icons)
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+WEB_DIR = FRONTEND_DIR
+UI_DIR = FRONTEND_DIR / "brand"
 
 SYSTEM_RULES = (
     "You are a helpful and formal assistant. "
@@ -302,6 +310,8 @@ _THINKS = {}
 
 def can_think(model):
     """Instruct models (qwen3-vl:4b-instruct) have no reasoning mode: Ollama rejects think=true for them."""
+    if llm.use_cloud():
+        return False
     if model not in _THINKS:
         try:
             r = requests.post(f"{OLLAMA_URL}/api/show", json={"model": model}, timeout=5)
@@ -329,10 +339,10 @@ def describe_image(raw, question, model, trace_id=None):
                         "repeat_penalty": 1.1},
             "keep_alive": "30m",     # stays loaded between photos: no 20 s reload in a demo
             "messages": [{"role": "user", "content": prompt, "images": [base64.b64encode(raw).decode()]}]}
-    r = requests.post(f"{OLLAMA_URL}/api/chat", timeout=120, json=body)
+    r = llm.chat(OLLAMA_URL, timeout=120, json=body)
     if r.status_code == 400 and "think" in r.text:      # a model without a thinking switch
         body.pop("think")
-        r = requests.post(f"{OLLAMA_URL}/api/chat", timeout=120, json=body)
+        r = llm.chat(OLLAMA_URL, timeout=120, json=body)
     r.raise_for_status()
     d = r.json()
     text = re.sub(r"<think>.*?</think>", "", d["message"]["content"], flags=re.S).strip()[:2000]
@@ -442,7 +452,7 @@ def small_talk_reply(msgs, lang, model, fallback):
                  for m in msgs[-4:]]
         if lang != "en":
             chat[-1]["content"] += LANG_NOTES[lang]
-        r = requests.post(f"{OLLAMA_URL}/api/chat", timeout=30, json={
+        r = llm.chat(OLLAMA_URL, timeout=30, json={
             "model": model, "messages": chat, "stream": False, "think": False,
             "options": {"temperature": 0.8, "num_predict": 80}})
         r.raise_for_status()
@@ -477,7 +487,7 @@ def off_topic_reply(msgs, lang, model, near=()):
                       + "; ".join(near) + ". If one of them is close to the question, suggest asking about it.")
         chat = [{"role": "system", "content": rules},
                 {"role": "user", "content": msgs[-1].content[:500] + (LANG_NOTES[lang] if lang != "en" else "")}]
-        r = requests.post(f"{OLLAMA_URL}/api/chat", timeout=30, json={
+        r = llm.chat(OLLAMA_URL, timeout=30, json={
             "model": model, "messages": chat, "stream": False, "think": False,
             "options": {"temperature": 0.6, "num_predict": 90}})
         r.raise_for_status()
@@ -541,7 +551,7 @@ def classify_message(msgs, trace_id=None):
     # ("do you guys work remotely?") for small talk, and small talk gets no documents
     kind, model = "company", CHAT_MODEL
     try:
-        r = requests.post(f"{OLLAMA_URL}/api/chat", timeout=30, json={
+        r = llm.chat(OLLAMA_URL, timeout=30, json={
             "model": model, "stream": False, "think": False, "options": {"temperature": 0},
             "format": {"type": "object", "properties": {"type": {"type": "string", "enum": ["chat", "company", "other"]}},
                        "required": ["type"]},
@@ -675,7 +685,7 @@ question questions ask asking asked like would want wanna wish something anythin
 # the documents' word for a thing the user calls something else: "филиалы" -> "branches" is found only in two
 # leaders' bios, while the offices are listed as "Serbia Office", "Moldova Office"...
 SYNONYMS = [
-    (re.compile(r"\b(branch(es)?|subsidiar(y|ies)|locations?|headquarters?|hq|sites?)\b", re.I), "offices"),
+    (re.compile(r"\b(branch(es)?|subsidiar(y|ies)|locations?|headquarters?|hq|sites?|address(es)?|located)\b", re.I), "offices"),
     (re.compile(r"\b(founders?|created|started|establish(ed)?)\b(?=.*\b(company|allied)\b)", re.I), "founded"),
     (re.compile(r"\b(staff|headcount|workforce|people work)\b", re.I), "employees"),
 ]
@@ -968,7 +978,7 @@ def nearest_bodies(cur, text, limit=TOP_K):
 def ask_model(chunks, chat_messages):
     """Augment + generate (non-streaming): chunks go into the system prompt."""
     context = "\n".join(f"Chunk: {c}" for c in chunks)
-    r = requests.post(f"{OLLAMA_URL}/api/chat", timeout=600, json={
+    r = llm.chat(OLLAMA_URL, timeout=600, json={
         "model": CHAT_MODEL, "stream": False, "think": False,
         "messages": [{"role": "system", "content": SYSTEM_RULES.format(context=context)}]
         + chat_messages,
@@ -1108,7 +1118,7 @@ def favicon():
 
 @app.get("/motif.svg", include_in_schema=False)
 def motif():
-    from ui.motif import motif_svg
+    from motif import motif_svg
     from fastapi.responses import Response
     return Response(motif_svg(), media_type="image/svg+xml",
                     headers={"Cache-Control": "public, max-age=3600"})
@@ -1182,6 +1192,8 @@ def retrieve_chunks(query: str = Query(...), limit: int = Query(TOP_K, ge=1, le=
 
 def chat_models():
     """Chat-capable models installed in Ollama (embedding models are filtered out)."""
+    if llm.use_cloud():
+        return [llm.CLOUD_MODEL]
     r = requests.get(f"{OLLAMA_URL}/api/tags", timeout=5)
     r.raise_for_status()
     return [m["name"] for m in r.json().get("models", [])
@@ -1352,19 +1364,21 @@ def rewrite_query(msgs, trace_id=None):
               f"Conversation:\n{history or '(none)'}\n\nLast message: {msgs[-1].content}")
     try:
         model = REWRITE_MODEL if REWRITE_MODEL in chat_models() else CHAT_MODEL
-        r = requests.post(f"{OLLAMA_URL}/api/chat", timeout=60, json={
+        r = llm.chat(OLLAMA_URL, timeout=60, json={
             "model": model, "stream": False, "think": False,
             "options": {"temperature": 0}, "messages": [{"role": "user", "content": prompt}]})
         r.raise_for_status()
         d = r.json()
         q = d["message"]["content"].strip().strip('"').splitlines()[0].strip()
-        if needs_translation(q) and model != CHAT_MODEL:
-            # the small model sometimes keeps the language: after a short Russian answer "Cine a fondat
-            # compania?" came back as "Cine a fondat compania" and the English search found nothing
+        if needs_translation(q):
+            # the model sometimes keeps the language: after a short Russian answer "Cine a fondat compania?"
+            # came back as "Cine a fondat compania" or stayed Romanian ("Câți angajați are compania?"),
+            # and the English search found nothing. Once more, with the 4b model and a firm rule.
             model = CHAT_MODEL
-            r = requests.post(f"{OLLAMA_URL}/api/chat", timeout=60, json={
-                "model": model, "stream": False, "think": False,
-                "options": {"temperature": 0}, "messages": [{"role": "user", "content": prompt}]})
+            r = llm.chat(OLLAMA_URL, timeout=60, json={
+                "model": model, "stream": False, "think": False, "options": {"temperature": 0},
+                "messages": [{"role": "user", "content": prompt + "\n\nThe query MUST be written in English, "
+                              "even when the message is in Russian, Romanian or another language."}]})
             r.raise_for_status()
             d = r.json()
             q = d["message"]["content"].strip().strip('"').splitlines()[0].strip()
@@ -1454,7 +1468,7 @@ def chat_stream(req: ChatRequest, x_kb_client: Optional[str] = Header(default=No
     top_k = max(1, min(req.top_k, 10))
     lang = req.answer_lang if req.answer_lang in LANG_NOTES else (
         "ru" if is_cyrillic(question) else "ro" if is_romanian(question) else "en")
-    model = req.model or CHAT_MODEL
+    model = CHAT_MODEL if llm.use_cloud() else (req.model or CHAT_MODEL)   # one model for everything
     if model != CHAT_MODEL and model not in chat_models():
         raise HTTPException(status_code=400, detail=f"Model '{model}' is not installed in Ollama")
     if not req.model and lang in ("ru", "ro") and LANG_MODEL and LANG_MODEL != CHAT_MODEL:
@@ -1626,7 +1640,7 @@ def chat_stream(req: ChatRequest, x_kb_client: Optional[str] = Header(default=No
 
             gen_start, first_token_at, prompt_tokens = now_iso(), None, 0
             guard, streamed = AnswerGuard(lang), []
-            with requests.post(f"{OLLAMA_URL}/api/chat", stream=True, timeout=600, json={
+            with llm.chat(OLLAMA_URL, stream=True, timeout=600, json={
                 "model": model, "messages": chat, "stream": True, "think": think,
                 # 8k context: 5 sources + a photo's text + qwen3's reasoning overflow Ollama's default 4k,
                 # and an overflowing generation ends with an empty answer

@@ -11,7 +11,7 @@ services:
       - "5435:5432"
     volumes:
       - ./pgdata:/var/lib/postgresql/data
-      - ./schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./backend/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
 
   # optional GUI: http://localhost:5051  (login: admin@kb.local / kbadmin)
   kb_pgadmin:

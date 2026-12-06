@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KB Helper · Allied Testing</title>
-<link rel="icon" href="../web/assets/hammer-128.webp">
+<link rel="icon" href="../frontend/assets/hammer-128.webp">
 <style>
   /* fonts are bundled next to this file: the slides look the same without internet */
   @font-face { font-family: "Teko"; font-weight: 500; font-display: swap; src: url("fonts/teko-latin-500-normal.woff2") format("woff2"); }
@@ -30,12 +30,15 @@
     --ease: cubic-bezier(.2, .8, .2, 1);
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  /* the page around the 16:9 stage has the slide's own colour and glow, so a window of any shape looks filled */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--canvas); }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse 70% 90% at 100% 0%, rgba(156,68,52,.18), transparent 60%); }
   body { font-family: var(--body); color: var(--soft); -webkit-font-smoothing: antialiased; }
 
   /* a 1920×1080 stage scaled to the window */
   .stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: center;
-    background: var(--canvas); overflow: hidden; }
+    background: transparent; overflow: visible; }
   .stage::before { content: ""; position: absolute; inset: 0; pointer-events: none;
     background-image: linear-gradient(rgba(255,255,255,.022) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.022) 1px, transparent 1px);
     background-size: 64px 64px; mask-image: radial-gradient(ellipse at 50% 40%, #000 30%, transparent 80%); }
@@ -64,7 +67,7 @@
   .rhombus { width: 150px; height: 150px; display: grid; place-items: center; }
   .rhombus span { width: 104px; height: 104px; transform: rotate(45deg); border-radius: 18px; overflow: hidden;
     border: 3px solid rgba(255,255,255,.9); box-shadow: 0 20px 50px rgba(156,68,52,.45); background: var(--red); }
-  .rhombus span i { display: block; width: 100%; height: 100%; transform: rotate(-45deg) scale(1.45); background: url("../web/assets/hammer.png") center/cover; }
+  .rhombus span i { display: block; width: 100%; height: 100%; transform: rotate(-45deg) scale(1.45); background: url("../frontend/assets/hammer.png") center/cover; }
 
   /* title slide */
   .s-title { justify-content: center; }
@@ -172,7 +175,7 @@
   .slide.active .qr-pair.rise { animation-name: rise-qr; }
 
   /* chrome: progress, counter, notes */
-  .progress { position: absolute; left: 0; bottom: 0; height: 6px; background: var(--red-text); transition: width .5s var(--ease); z-index: 5; }
+  .progress { position: fixed; left: 0; bottom: 0; height: 4px; background: var(--red-text); transition: width .5s var(--ease); z-index: 5; }
   .counter { position: absolute; right: 64px; bottom: 44px; font: 600 22px/1 var(--mono); color: var(--muted); z-index: 5; letter-spacing: .1em; }
   .brand { position: absolute; left: 64px; bottom: 40px; display: flex; align-items: center; gap: 14px; font: 600 22px/1 var(--mono); color: var(--muted); letter-spacing: .12em; z-index: 5; }
   .brand i { width: 16px; height: 16px; transform: rotate(45deg); border-radius: 3px; background: var(--red-text); }
@@ -333,8 +336,8 @@
 
   <div class="brand"><i></i>KB HELPER</div>
   <div class="counter" id="counter"></div>
-  <div class="progress" id="progress"></div>
 </div>
+<div class="progress" id="progress"></div>
 
 <div class="notes" id="notes"></div>
 <div class="hint" id="hint">→ next · ← back · F full screen · N notes</div>

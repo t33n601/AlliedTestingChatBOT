@@ -39,4 +39,4 @@ api.out.log
 langfuse.yml
 
 # temporary upload folder of the web app
-web/.kb-upload-tmp/
+frontend/.kb-upload-tmp/

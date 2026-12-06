@@ -17,7 +17,7 @@ import requests
 import qa_eval
 from qa_eval import ChatResult, is_cyrillic, load_dataset, long_gibberish, looks_romanian  # noqa: F401
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]   # the project root: .env.local lives there
 BASE_URL = os.getenv("KB_BASE_URL", "http://localhost:8091").rstrip("/")
 QA_HEADERS = {"X-KB-Client": "qa-auto"}     # shows up as tag client:qa-auto in Langfuse
 
